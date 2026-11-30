@@ -26,7 +26,7 @@ def role_required(*roles):
     def decorator(view_func):
         @wraps(view_func)
         def _wrapped_view(request, *args, **kwargs):
-            # R9 (spec 002): PermissionDenied -> página 403 del sistema (templates/403.html)
+            # Acceso denegado: PermissionDenied -> página 403 del sistema (templates/403.html)
             if not request.user.is_authenticated or request.user.rol not in roles:
                 raise PermissionDenied('No tienes permiso para acceder a este recurso.')
 

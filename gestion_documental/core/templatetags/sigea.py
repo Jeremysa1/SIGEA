@@ -1,5 +1,5 @@
 """
-Template tags del sistema de diseño SIGEA (contracts/componentes.md).
+Template tags del sistema de diseño SIGEA (documentacion/guia_diseno.md).
 
     {% load sigea %}
     {% icono "search" %}                       → icono decorativo

@@ -1,4 +1,4 @@
-"""Helpers compartidos por las pruebas de las correcciones de auditoría (spec 001)."""
+"""Helpers compartidos por las pruebas de auditoría y reglas de negocio."""
 import itertools
 import shutil
 import tempfile

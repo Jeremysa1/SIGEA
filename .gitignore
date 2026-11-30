@@ -43,9 +43,8 @@ test_output.html
 
 # Herramientas locales del agente y del flujo de diseño
 .claude/
-.impeccable/review/
-.impeccable/hook.cache.json
-.impeccable/config.local.json
+.impeccable/
+.specify/
 
 # Estáticos recopilados (collectstatic)
 gestion_documental/staticfiles/

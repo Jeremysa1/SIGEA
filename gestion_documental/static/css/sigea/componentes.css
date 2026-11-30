@@ -1,4 +1,4 @@
-/* Componentes del sistema SIGEA (contracts/componentes.md). Clases con prefijo sg-. */
+/* Componentes del sistema SIGEA (documentacion/guia_diseno.md). Clases con prefijo sg-. */
 
 /* ── Página ─────────────────────────────────────────────── */
 .sg-pagina { display: grid; gap: var(--sg-e-6); }

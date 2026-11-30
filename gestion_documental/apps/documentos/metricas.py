@@ -1,5 +1,5 @@
 """
-Métricas de acreditación para los paneles (spec 002).
+Métricas de acreditación para los paneles por rol.
 
 Todas las cifras son "cantidad frente a meta" y se clasifican con la gradación CNA
 (research R3). Los resultados se cachean con `conteo_cacheado` y se invalidan con

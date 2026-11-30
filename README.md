@@ -14,7 +14,7 @@ Centraliza, organiza y protege las evidencias de cada factor CNA en un solo luga
 ![Django](https://img.shields.io/badge/Django-6.1-0C4B33?logo=django&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
-![Pruebas](https://img.shields.io/badge/pruebas-147%20OK-2f7a5f)
+![Pruebas](https://img.shields.io/badge/pruebas-156%20OK-2f7a5f)
 ![WCAG](https://img.shields.io/badge/accesibilidad-WCAG%202.1%20AA-142a59)
 ![Seguridad](https://img.shields.io/badge/seguridad-Zero--Trust-142a59)
 
@@ -170,7 +170,7 @@ Todas las pantallas funcionan a 375 px: las tablas pasan a tarjetas, la navegaci
 
 ## 🛡️ Seguridad
 
-SIGEA incorpora controles de acceso, recuperación de cuentas y validaciones reforzados mediante revisión de código y pruebas automatizadas. Los hallazgos corregidos, las comprobaciones y los pendientes operativos están en la [revisión general](gestion_documental/informes/revision-general-2026-11-27.md) y en [`gestion_documental/informes/`](gestion_documental/informes/).
+SIGEA incorpora controles de acceso, recuperación de cuentas y validaciones reforzados mediante revisión de código y pruebas automatizadas. Los hallazgos corregidos, las comprobaciones y los pendientes operativos están en la [revisión general](gestion_documental/informes/revision-vigente.md) y en [`gestion_documental/informes/`](gestion_documental/informes/).
 
 <details>
 <summary><b>Ver los controles de seguridad</b></summary>
@@ -219,7 +219,7 @@ python -m venv venv
 ./venv/Scripts/python.exe -m pip install -r requirements.txt
 ```
 
-Copia `.env.example` como `.env` y completa los valores. En desarrollo pon `DEBUG=True`. Para crear el usuario `sigea_app` con permisos mínimos, sigue la sección M11 de [`informes/revision-seguridad-004-2026-11-07.md`](gestion_documental/informes/revision-seguridad-004-2026-11-07.md).
+Copia `.env.example` como `.env` y completa los valores. En desarrollo pon `DEBUG=True`. Separa el usuario de ejecución del administrador de PostgreSQL según el [manual técnico](gestion_documental/documentacion/manual_tecnico.md#conexión-y-permisos-de-postgresql).
 
 ```bash
 ./venv/Scripts/python.exe manage.py migrate
@@ -237,7 +237,7 @@ Abre http://localhost:8000. En Linux o macOS usa `venv/bin/python` en lugar de `
 
 </details>
 
-Las cuentas se crean desde **Usuarios → Agregar usuario**, exclusivamente por la Decana. Define correo, rol, programa y contraseña inicial; la cuenta queda habilitada para acceso inmediato y las credenciales se entregan personalmente. El registro público está desactivado.
+Las cuentas se crean desde **Usuarios → Agregar usuario**, exclusivamente por la Decana. Define correo, rol, programa y contraseña inicial; la cuenta queda habilitada y las credenciales se entregan personalmente. Antes de usar el sistema, su titular debe reemplazar la contraseña inicial por una distinta. El registro público está desactivado.
 
 <details>
 <summary><b>Pruebas</b></summary>
@@ -247,7 +247,7 @@ Las cuentas se crean desde **Usuarios → Agregar usuario**, exclusivamente por 
 ./venv/Scripts/python.exe manage.py test tests
 ```
 
-Son 147 pruebas: permisos, aprobación, votación Zero-Trust, versionado, auditoría, autenticación, riesgos de la auditoría, paneles por rol y reglas del sistema de diseño (sin estilos en línea, sin colores fuera de los tokens, sin textos menores de 12 px). Incluyen regresiones de recuperación de contraseña, permisos de descarga, reclasificación sensible, formularios con CSRF y reglas compartidas entre servicios y admin. GitHub Actions ejecuta la suite con PostgreSQL en cada push y pull request.
+Son 156 pruebas: permisos, aprobación, votación Zero-Trust, versionado, auditoría, autenticación, riesgos de la auditoría, paneles por rol y reglas del sistema de diseño (sin estilos en línea, sin colores fuera de los tokens, sin textos menores de 12 px). Incluyen regresiones de recuperación de contraseña, permisos de descarga, reclasificación sensible, formularios con CSRF y reglas compartidas entre servicios y admin. GitHub Actions ejecuta la suite con PostgreSQL en cada push y pull request.
 
 </details>
 
@@ -292,11 +292,10 @@ SIGEA/
 │   ├── static/css/sigea/        # Sistema de diseño en capas (tokens → páginas)
 │   ├── tests/                   # Pruebas automatizadas
 │   ├── scripts/qa/              # QA manual heredado
-│   ├── documentacion/           # Manual técnico y referencias
-│   └── informes/                # Revisiones de seguridad
-├── specs/                       # Especificaciones (spec-kit) por funcionalidad
-├── DESIGN.md                    # Sistema de diseño
-└── PRODUCT.md                   # Contexto de producto
+│   ├── documentacion/           # Manual técnico y guía de diseño
+│   └── informes/                # Informe vigente y evidencia de dependencias
+├── .github/workflows/           # Validación automática en GitHub
+└── README.md                    # Producto, instalación y enlaces de documentación
 ```
 
 </details>
@@ -322,9 +321,8 @@ SIGEA/
 | Documento | Contenido |
 |---|---|
 | [Manual técnico](gestion_documental/documentacion/manual_tecnico.md) | Módulos, modelos, reglas de negocio |
-| [DESIGN.md](DESIGN.md) | Sistema de diseño: tokens, componentes, gradación |
-| [specs/](specs/) | Especificación, plan y tareas de cada funcionalidad |
-| [informes/](gestion_documental/informes/) | Auditoría y revisiones de seguridad |
+| [Guía de diseño](gestion_documental/documentacion/guia_diseno.md) | Identidad, componentes, paneles y accesibilidad |
+| [Informe vigente](gestion_documental/informes/revision-vigente.md) | Correcciones, validación y pendientes |
 
 ---
 

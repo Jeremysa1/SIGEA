@@ -87,7 +87,7 @@ El archivo `datos_iniciales.json` incluye:
 
 ## 5. Autenticación y Control de Acceso
 - **Mecanismo:** Autenticación por Email/Password mediante el backend de Django personalizado en `UsuarioService`.
-- **Habilitación Obligatoria:** La **Decana** crea cuentas habilitadas con correo, rol, programa y contraseña inicial; entrega las credenciales personalmente. No hay registro público. Puede suspender y habilitar después el acceso.
+- **Habilitación Obligatoria:** La **Decana** crea cuentas habilitadas con correo, rol, programa y contraseña inicial; entrega las credenciales personalmente. En el primer ingreso es obligatorio sustituir la contraseña inicial por una distinta antes de acceder a cualquier módulo, incluido el admin. No hay registro público. Puede suspender y habilitar después el acceso.
 - **Sistema de Roles:**
   - `DECANA`: Acceso total, gestión de usuarios, auditoría global.
   - `COORDINADOR`: Revisión de evidencias y solicitudes de todos los programas de la facultad.
@@ -153,9 +153,9 @@ El archivo `datos_iniciales.json` incluye:
 
 ---
 
-## 8b. Sistema de diseño (spec 002)
+## 8b. Sistema de diseño
 
-- **Dirección:** "Matriz de autoevaluación". El avance se expresa siempre como *cantidad frente a meta* y se colorea con la gradación CNA (0 sin evidencia, 1–59 % no se cumple, 60–69 % insatisfactorio, 70–79 % aceptable, 80–89 % alto grado, ≥90 % pleno). Detalle visual en `DESIGN.md`.
+- **Dirección:** "Matriz de autoevaluación". El avance se expresa siempre como *cantidad frente a meta* y se colorea con la gradación CNA (0 sin evidencia, 1–59 % no se cumple, 60–69 % insatisfactorio, 70–79 % aceptable, 80–89 % alto grado, ≥90 % pleno). Detalle visual en la [guía de diseño](guia_diseno.md).
 - **CSS:** `static/css/sigea/main.css` importa por capas `tokens.css` (únicos colores, tamaños y espacios permitidos), `base.css`, `componentes.css` (`sg-*`), `graficos.css` (resumen del panel, matriz, pulso), `shell.css` (riel lateral y barra móvil) y `paginas.css`.
 - **Plantillas:** `templates/base.html` (shell), `templates/componentes/` (banner_huella, matriz, cola_revision, tiempos, pulso, estado_vacio, chip_factor, estado_documento) y `templates/403.html`, `404.html`, `500.html`.
 - **Template tags** (`{% load sigea %}`, en `core/templatetags/sigea.py`): `icono`, `chip_factor`, `chip_factor_codigo`, `estado_documento`, filtros `plural` e `iniciales`.
@@ -196,7 +196,7 @@ El archivo `datos_iniciales.json` incluye:
 
 ### ⚠️ Limitaciones / Pendientes
 - **Previsualización de Office:** solo los PDF se ven dentro de la página; Word, Excel y PowerPoint se descargan.
-- **Pruebas:** ejecutar con `manage.py test tests`. Los scripts heredados `tests/qa_*.py` trabajan sobre la base real y se ejecutan a mano con `manage.py shell`; no deben renombrarse a `test_*.py`.
+- **Pruebas:** ejecutar con `manage.py test tests`. Los scripts heredados `scripts/qa/qa_*.py` trabajan sobre la base real y se ejecutan a mano con `manage.py shell`; no deben renombrarse a `test_*.py`.
 - **Edición de documentos:** los metadatos se editan mediante DocumentoService.actualizar_metadatos, con autorización, validación, auditoría e invalidación de caché. Los cambios que requieren revisión notifican a la revisora.
 - **Papelera:** los documentos admiten baja lógica y restauración; no se entregan archivos de documentos eliminados.
 - **Reportes:** exportación CNA a Excel y reportes PDF implementados. La revisión general detalla sus pruebas y correcciones.
@@ -204,6 +204,56 @@ El archivo `datos_iniciales.json` incluye:
 
 ## 11. Revisión del 27 de noviembre de 2026
 
-La suite suma 147 pruebas. Documentos, versiones, solicitudes, votos y permisos son de consulta en el admin; las operaciones de negocio se realizan mediante servicios con validación de permisos. Las búsquedas comparten la selección de documentos visibles. Lectura y descarga se autorizan por separado.
+La suite suma 156 pruebas. Documentos, versiones, solicitudes, votos y permisos son de consulta en el admin; las operaciones de negocio se realizan mediante servicios con validación de permisos. Las búsquedas comparten la selección de documentos visibles. Lectura y descarga se autorizan por separado.
 
-La migración usuarios.0008_email_unico impide correos duplicados sin distinguir mayúsculas y exige resolver los duplicados existentes antes de aplicarla. Los resultados y límites de la revisión están en [el informe general](../informes/revision-general-2026-11-27.md).
+La migración usuarios.0008_email_unico impide correos duplicados sin distinguir mayúsculas y exige resolver los duplicados existentes antes de aplicarla. Los resultados y límites de la revisión están en [el informe general](../informes/revision-vigente.md).
+
+
+## 12. Contraseña del primer ingreso
+
+Las cuentas creadas por la Decana o desde el admin tienen debe_cambiar_contrasena=True. Tras autenticarse, solo pueden acceder a /login/primer-ingreso/ o cerrar sesión. El middleware aplica esta restricción a todo el sistema, incluido el admin y las peticiones POST.
+
+El servicio valida una contraseña distinta de la inicial, aplica la política vigente, guarda el hash y retira la restricción en una transacción. La sesión actual continúa; las demás sesiones y los códigos de recuperación anteriores dejan de servir. La auditoría registra el cambio sin incluir contraseñas. La recuperación verificada por correo también permite sustituir la inicial, con la misma exigencia de diferencia.
+
+Aplicar usuarios.0009_contrasena_inicial con python manage.py migrate. La migración marca también las cuentas existentes con contraseña utilizable que nunca iniciaron sesión; conserva el estado de las que ya accedieron.
+
+
+## 13. Mantenimiento y documentación
+
+SIGEA es un monolito modular Django. Las vistas validan las peticiones y delegan las operaciones en los servicios; las reglas de autorización se comprueban en el servidor. Mantener los controles compartidos de PermisoService y las transacciones con bloqueo donde hay concurrencia. Evitar consultas N+1 mediante agregados, select_related y prefetch_related.
+
+Los archivos solo se entregan por vistas autorizadas. Lectura y descarga son permisos separados. La auditoría registra las acciones relevantes y es de consulta en el admin. Conservar el historial de versiones y las bajas lógicas; no sustituirlas por borrados físicos de usuarios o evidencias.
+
+Las credenciales van en el entorno y .env, que no se versiona. No registrar contraseñas ni códigos de recuperación. Mantener las versiones fijadas en requirements.lock y ejecutar las comprobaciones al cambiar reglas de negocio:
+
+```powershell
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test tests --noinput
+python manage.py collectstatic --noinput
+```
+
+El repositorio conserva cuatro documentos principales: README de instalación y producto, este manual, la [guía de diseño](guia_diseno.md) y el [informe vigente](../informes/revision-vigente.md). Los planes, propuestas e informes sustituidos pueden consultarse en el historial de Git anterior a la limpieza del 30 de noviembre de 2026.
+
+### QA manual
+
+Los scripts de scripts/qa/ recorren flujos sobre la base de desarrollo y la modifican. No se importan desde la suite automática ni deben ejecutarse sobre datos que se quieran conservar. Desde gestion_documental, con el entorno virtual activado:
+
+```powershell
+python manage.py shell -c "exec(open('scripts/qa/qa_accesos.py', encoding='utf-8').read())"
+```
+
+Los resultados de qa_test_part*.py se guardan en scripts/qa/salidas/, ignorado por Git. Estos scripts complementan las pruebas automáticas de tests/.
+
+### Evaluación de usabilidad
+
+Se conserva [SUS_Docuflow.xlsx](SUS/SUS_Docuflow.xlsx) como material de evaluación académica; no interviene en la ejecución del sistema. El protocolo heredado propone entre 8 y 12 participantes, tareas por rol y registro de tiempos, errores y completitud bajo condiciones comparables.
+
+Para el puntaje SUS usar únicamente los diez ítems de la escala: en los impares 1, 3, 5, 7 y 9 restar 1 a la respuesta; en los pares 2, 4, 6, 8 y 10 restar la respuesta a 5. Multiplicar la suma por 2,5. El ítem 9 es impar; cualquier pregunta adicional debe evaluarse por separado. La meta académica documentada es 70/100 y no equivale a una certificación de accesibilidad.
+
+
+### Conexión y permisos de PostgreSQL
+
+Configurar DB_NAME, DB_HOST, DB_PORT, DB_USER y DB_PASSWORD en .env. El rol de ejecución debe tener los permisos de lectura y escritura necesarios sobre tablas y secuencias, sin ser superusuario ni poder crear bases, roles o tablas. Los objetos e índices se crean mediante migraciones con una cuenta administrativa.
+
+Si están definidos DB_ADMIN_USER y DB_ADMIN_PASSWORD, settings.py los utiliza para migrate, test, makemigrations, sqlmigrate y showmigrations. El resto de comandos y el servidor usan DB_USER y DB_PASSWORD. La cuenta administrativa de pruebas debe poder crear la base temporal. Al crear tablas nuevas, verificar que el rol de ejecución reciba los permisos necesarios mediante concesiones y privilegios por defecto del propietario de los objetos. Las claves reales no se incluyen en la documentación ni en Git.
