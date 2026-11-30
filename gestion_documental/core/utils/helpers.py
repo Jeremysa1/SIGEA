@@ -7,34 +7,7 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 from django.utils.http import url_has_allowed_host_and_scheme
 
-
-def validar_extension_archivo(filename):
-    """
-    Valida que la extensión del archivo esté permitida.
-
-    Args:
-        filename: Nombre del archivo
-
-    Returns:
-        bool: True si la extensión está permitida
-    """
-    ext = os.path.splitext(filename)[1].lower()
-    return ext in settings.ALLOWED_DOCUMENT_EXTENSIONS
-
-
-def validar_tamano_archivo(file):
-    """
-    Valida que el tamaño del archivo no exceda el máximo permitido.
-
-    Args:
-        file: Archivo subido
-
-    Returns:
-        bool: True si el tamaño es válido
-    """
-    return file.size <= settings.MAX_UPLOAD_SIZE
-
-
+MSG_ERROR_GENERICO = 'No se pudo completar la acción. Inténtalo de nuevo o contacta a soporte.'
 
 
 def validar_archivo_subido(file, extensiones=None, max_size=None):
@@ -83,7 +56,6 @@ def contenido_coincide_con_extension(file, ext):
         return False
     except (zipfile.BadZipFile, OSError, ValueError):
         return False
-
 
 
 def redirect_back_seguro(request, fallback='documentos:busqueda'):
@@ -203,23 +175,3 @@ def obtener_ip_cliente(request):
         if len(cadena) >= proxies:
             return _ip_valida(cadena[-proxies])
     return _ip_valida(remote)
-
-
-def formato_tamano_archivo(size_bytes):
-    """
-    Convierte bytes a formato legible (KB, MB, GB).
-
-    Args:
-        size_bytes: Tamaño en bytes
-
-    Returns:
-        str: Tamaño formateado
-    """
-    if size_bytes < 1024:
-        return f"{size_bytes} B"
-    elif size_bytes < 1024 * 1024:
-        return f"{size_bytes / 1024:.1f} KB"
-    elif size_bytes < 1024 * 1024 * 1024:
-        return f"{size_bytes / (1024 * 1024):.1f} MB"
-    else:
-        return f"{size_bytes / (1024 * 1024 * 1024):.1f} GB"

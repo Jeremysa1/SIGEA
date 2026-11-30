@@ -5,7 +5,6 @@ Contiene la lógica de negocio para registrar y consultar actividades.
 """
 from html import escape
 
-from django.db import models
 from django.db.models import Q
 # pyrefly: ignore [missing-import]
 from apps.auditoria.models import RegistroAuditoria
@@ -70,12 +69,6 @@ class AuditoriaService:
 
         return queryset
 
-    @staticmethod
-    def obtener_historial_documento(documento_id):
-        """Obtiene el historial de auditoría de un documento específico."""
-        return RegistroAuditoria.objects.filter(
-            documento_id=documento_id
-        ).select_related('usuario').order_by('-fecha_hora')
 
     @staticmethod
     def generar_auditoria_excel(registros):
@@ -254,5 +247,3 @@ class AuditoriaService:
 
         elements.append(t)
         doc.build(elements)
-
-

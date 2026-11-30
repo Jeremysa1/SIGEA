@@ -22,12 +22,11 @@ from django.http import FileResponse
 import logging
 import os
 
-from core.utils.helpers import ReglaNegocioError
+from core.utils.helpers import MSG_ERROR_GENERICO, ReglaNegocioError
 
 logger = logging.getLogger(__name__)
 
 # FR-010: textos fijos; el detalle técnico solo va al log del servidor.
-MSG_ERROR_GENERICO = 'No se pudo completar la acción. Inténtalo de nuevo o contacta a soporte.'
 
 
 def _auditar_denegado(request, documento, detalle):

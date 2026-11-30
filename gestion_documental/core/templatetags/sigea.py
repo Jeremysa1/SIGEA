@@ -140,8 +140,3 @@ def datos_tipo_archivo(origen):
 def tipo_archivo(origen, grande=False):
     clase, sigla, nombre = datos_tipo_archivo(origen)
     return {'clase': clase, 'sigla': sigla, 'nombre': nombre, 'grande': grande}
-
-
-@register.filter
-def gradacion_clase(celda):
-    return f'sg-grad-{getattr(getattr(celda, "gradacion", None), "nivel", 0)}'

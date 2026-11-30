@@ -91,3 +91,11 @@ La migración 0008_email_unico se detiene ante correos duplicados sin distinguir
 ## Limpieza del repositorio
 
 Se retiran herramientas de planificación, propuestas visuales, prompts locales, documentación duplicada e informes históricos sustituidos. Se conservan cuatro documentos principales: README, manual técnico, guía de diseño e informe vigente; el resultado de dependencias queda como evidencia complementaria. Se preservan código, migraciones, pruebas, scripts de QA, licencias, hoja SUS, configuración de GitHub y recursos activos. Las instrucciones de QA y SUS se integran en el manual.
+
+### Código sin uso y duplicación
+
+Se retiraron 16 funciones o métodos sin referencias en el código, plantillas, pruebas o scripts del repositorio y el formulario TokenForm, que no intervenía en la recuperación activa. Incluyen estadísticas antiguas de directivas sustituidas por MetricasService, el generador CSV sin ruta de exportación, consultas auxiliares de usuarios y permisos y utilidades de archivos reemplazadas por los controles vigentes. Las exportaciones Excel/PDF y los permisos activos permanecen.
+
+Se comparte el mensaje de error genérico entre las cuatro aplicaciones que lo repetían. Las cuatro ramas de recuperación que invalidaban la autorización usan una sola función para limpiar las mismas claves de sesión. Se eliminaron imports sin uso.
+
+El script test_templates.py imprimía errores de compilación sin hacer fallar la suite y modificaba el entorno al importarse. Su comprobación se integra con aserciones en la prueba existente de plantillas; el script se elimina y la suite conserva sus 156 casos. El análisis estático se contrastó con las rutas activas y la carga automática de Django: no se eliminaron clases de admin, validadores, migraciones ni recursos solo por carecer de una llamada directa.

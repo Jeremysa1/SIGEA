@@ -11,12 +11,11 @@ from apps.versiones.services import VersionService
 from apps.documentos.models import Documento
 from apps.permisos.services import PermisoService
 from core.services.audit_service import AuditService
-from core.utils.helpers import ReglaNegocioError, validar_archivo_subido
+from core.utils.helpers import MSG_ERROR_GENERICO, ReglaNegocioError, validar_archivo_subido
 from django.core.exceptions import ValidationError
 from django.core.exceptions import PermissionDenied
 
 logger = logging.getLogger(__name__)
-MSG_ERROR_GENERICO = 'No se pudo completar la acción. Inténtalo de nuevo o contacta a soporte.'
 
 
 def _denegar(request, documento, detalle, mensaje):

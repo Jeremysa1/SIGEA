@@ -11,12 +11,11 @@ from apps.permisos.models import SolicitudAcceso, VotoAccesoSensible
 from apps.documentos.models import Documento
 from apps.usuarios.models import Usuario
 from core.decorators.role_required import role_required
-from core.utils.helpers import ReglaNegocioError
+from core.utils.helpers import MSG_ERROR_GENERICO, ReglaNegocioError
 from django.core.paginator import Paginator
 import logging
 
 logger = logging.getLogger(__name__)
-MSG_ERROR_GENERICO = 'No se pudo completar la acción. Inténtalo de nuevo o contacta a soporte.'
 
 
 @login_required

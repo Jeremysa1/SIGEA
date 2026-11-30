@@ -16,12 +16,17 @@ from .forms import LoginForm, RecuperarContrasenaForm, CambiarContrasenaForm
 from .services import UsuarioService
 from .exceptions import AuthError
 from core.decorators.role_required import role_required
-from core.utils.helpers import ReglaNegocioError
+from core.utils.helpers import MSG_ERROR_GENERICO, ReglaNegocioError
 import logging
 
 logger = logging.getLogger(__name__)
-MSG_ERROR_GENERICO = 'No se pudo completar la acción. Inténtalo de nuevo o contacta a soporte.'
 from django.core.paginator import Paginator
+
+
+def _limpiar_validacion_recuperacion(request):
+    """Invalida juntas todas las pruebas de autorización de la recuperación."""
+    for clave in ('token_validado', 'recovery_email_validado', 'recovery_autorizacion'):
+        request.session.pop(clave, None)
 
 
 def login_view(request):
@@ -107,9 +112,7 @@ def recuperar_contrasena_view(request):
             UsuarioService.solicitar_recuperacion(email)
             # R2-01: reinicio limpio — una validación previa jamás debe sobrevivir a un email nuevo
             request.session['recovery_email'] = email
-            request.session.pop('token_validado', None)
-            request.session.pop('recovery_email_validado', None)
-            request.session.pop('recovery_autorizacion', None)
+            _limpiar_validacion_recuperacion(request)
             return redirect('auth:confirmar_email')
     else:
         form = RecuperarContrasenaForm()
@@ -129,9 +132,7 @@ def confirmar_email_view(request):
         # Enviar token
         UsuarioService.solicitar_recuperacion(email)
         # R2-01: el token nuevo invalida cualquier validación anterior
-        request.session.pop('token_validado', None)
-        request.session.pop('recovery_email_validado', None)
-        request.session.pop('recovery_autorizacion', None)
+        _limpiar_validacion_recuperacion(request)
         return redirect('auth:validar_token')
 
     return render(request, 'usuarios/confirmar_email.html', {
@@ -175,9 +176,7 @@ def reenviar_token_view(request):
         if email:
             UsuarioService.solicitar_recuperacion(email)
             # R2-01: el token nuevo invalida cualquier validación anterior
-            request.session.pop('token_validado', None)
-            request.session.pop('recovery_email_validado', None)
-            request.session.pop('recovery_autorizacion', None)
+            _limpiar_validacion_recuperacion(request)
             messages.success(request, 'Código reenviado exitosamente.')
     return redirect('auth:validar_token')
 
@@ -208,9 +207,7 @@ def nueva_contrasena_view(request):
                 if resultado['exito']:
                     # Limpiar sesión de recuperación
                     request.session.pop('recovery_email', None)
-                    request.session.pop('token_validado', None)
-                    request.session.pop('recovery_email_validado', None)
-                    request.session.pop('recovery_autorizacion', None)
+                    _limpiar_validacion_recuperacion(request)
                     messages.success(
                         request,
                         'Contraseña cambiada exitosamente. Inicia sesión con tu nueva contraseña.'

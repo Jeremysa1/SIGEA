@@ -39,17 +39,6 @@ class RecuperarContrasenaForm(forms.Form):
     )
 
 
-class TokenForm(forms.Form):
-    """Formulario para validar token de 6 dígitos."""
-
-    token = forms.CharField(
-        max_length=6,
-        min_length=6,
-        widget=forms.HiddenInput(attrs={'id': 'token-hidden'}),
-        label='Token'
-    )
-
-
 class CambiarContrasenaForm(forms.Form):
     """Formulario para cambiar contraseña."""
 

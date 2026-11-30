@@ -5,7 +5,6 @@ Contiene toda la lógica de negocio relacionada con autenticación,
 recuperación de contraseña y gestión de usuarios.
 """
 import secrets
-import re
 from datetime import timedelta
 
 from django.contrib.auth import login, logout
@@ -320,13 +319,6 @@ class UsuarioService:
 
     # ─── CONSULTAS ───────────────────────────────────────────────
 
-    @staticmethod
-    def obtener_usuario_por_id(usuario_id):
-        """Obtiene un usuario por su ID."""
-        try:
-            return Usuario.objects.get(pk=usuario_id)
-        except Usuario.DoesNotExist:
-            return None
 
     @staticmethod
     def listar_usuarios(rol=None, programa=None, habilitado=None):
@@ -526,5 +518,3 @@ class UsuarioService:
     def listar_programas():
         """Lista todos los programas académicos."""
         return ProgramaAcademico.objects.all()
-
-

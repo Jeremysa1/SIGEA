@@ -15,7 +15,6 @@ from django.db import transaction
 from core.cache_stats import bump_stats, conteo_cacheado
 
 from .models import Documento, Categoria
-from ..usuarios.models import ProgramaAcademico, Usuario
 from ..notificaciones.services import NotificacionService
 from core.services.storage_service import StorageService
 from core.services.audit_service import AuditService
@@ -441,93 +440,13 @@ class DocumentoService:
             'notificaciones': NotificacionService.listar_notificaciones(usuario, solo_no_leidas=False)[:4],
         }
 
-    @staticmethod
-    def stats_coordinador(usuario):
-        """Estadísticas para el dashboard del coordinador."""
-        mis_docs = Documento.objects.filter(autor=usuario)
-        _ahora = timezone.now()
-        inicio_hoy = _ahora.replace(hour=0, minute=0, second=0, microsecond=0)
-        fin_hoy = inicio_hoy + timedelta(days=1)
-        # Regla facultad: la Coordinadora ve toda la facultad, no solo su programa.
-        docs_programa = Documento.objects.all()
-        conteo = conteo_cacheado(
-            f"dash:coord:{usuario.id}",
-            lambda: docs_programa.aggregate(
-                por_aprobar=Count('id', filter=Q(estado='PENDIENTE')),
-                aprobados_hoy=Count(
-                    'id', filter=Q(
-                        estado='APROBADO',
-                        fecha_modificacion__gte=inicio_hoy,
-                        fecha_modificacion__lt=fin_hoy,
-                    )
-                ),
-                rechazados_hoy=Count(
-                    'id', filter=Q(
-                        estado='RECHAZADO',
-                        fecha_modificacion__gte=inicio_hoy,
-                        fecha_modificacion__lt=fin_hoy,
-                    )
-                ),
-            ),
-        )
-
-        return {
-            'mis_docs_count': mis_docs.count(),
-            'por_aprobar_count': conteo['por_aprobar'],
-            'aprobados_hoy_count': conteo['aprobados_hoy'],
-            'rechazados_hoy_count': conteo['rechazados_hoy'],
-            'docs_pendientes': docs_programa.filter(
-                estado='PENDIENTE'
-            ).select_related('autor', 'categoria')[:10],
-            'notificaciones': NotificacionService.listar_notificaciones(usuario, solo_no_leidas=False)[:5],
-        }
-
-    @staticmethod
-    def stats_decana():
-        """Estadísticas para el dashboard de la decana."""
-        from ..auditoria.models import RegistroAuditoria
-
-        todos = Documento.objects.all()
-        _ahora_mes = timezone.now()
-        # H-13: inicio de mes como rango (index-friendly) en vez de __date.
-        desde_mes = _ahora_mes.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        hace_3_dias = timezone.now() - timedelta(days=3)
-
-        categorias_conteo = Categoria.objects.annotate(
-            cantidad=Count('documentos')
-        ).order_by('-cantidad')
-
-        conteo = conteo_cacheado(
-            "dash:decana",
-            lambda: todos.aggregate(
-                total=Count('id'),
-                por_aprobar=Count('id', filter=Q(estado='PENDIENTE')),
-                este_mes=Count('id', filter=Q(fecha_creacion__gte=desde_mes)),
-            ),
-        )
-
-        return {
-            'total_docs_count': conteo['total'],
-            'por_aprobar_count': conteo['por_aprobar'],
-            'usuarios_activos_count': Usuario.objects.filter(
-                is_active=True, esta_habilitado=True
-            ).count(),
-            'docs_este_mes_count': conteo['este_mes'],
-            'categorias_conteo': categorias_conteo,
-            'trazabilidad_reciente': RegistroAuditoria.objects.select_related(
-                'usuario', 'documento'
-            )[:5],
-            'hay_docs_vencidos': todos.filter(
-                estado='PENDIENTE', fecha_modificacion__lt=hace_3_dias
-            ).exists(),
-        }
 
 class ReporteService:
     """Servicio para la generación de reportes y estadísticas."""
 
     @staticmethod
     def generar_excel_cna():
-        """Entrega un XLSX real con las mismas cifras del reporte PDF/CSV."""
+        """Entrega un XLSX real con las mismas cifras del reporte PDF."""
         from io import BytesIO
         from openpyxl import Workbook
         from openpyxl.styles import Font, PatternFill
@@ -614,39 +533,6 @@ class ReporteService:
             'progreso_general': progreso_general,
         }
 
-    @staticmethod
-    def generar_csv_cna():
-        """Genera un archivo CSV en memoria con las estadísticas CNA, optimizado para Excel."""
-        import csv
-        import io
-        
-        datos = ReporteService.obtener_estadisticas_cna()
-        output = io.StringIO()
-        
-        # Excel en español suele requerir el separador ';'
-        writer = csv.writer(output, delimiter=';')
-        
-        # Escribir cabeceras
-        writer.writerow(['Factor', 'Nombre', 'Meta Requerida', 'Aprobados', 'En Revisión', 'Faltantes', 'Porcentaje de Cumplimiento'])
-        
-        # Escribir filas
-        for f in datos['factores']:
-            writer.writerow([
-                f['codigo'],
-                f['nombre'],
-                f['meta'],
-                f['aprobados'],
-                f['pendientes'],
-                f['faltantes'],
-                f"{f['porcentaje']}%"
-            ])
-            
-        # Fila de totales
-        writer.writerow([])
-        writer.writerow(['TOTALES', '', datos['total_requeridos'], datos['total_aprobados'], '', datos['total_faltantes'], f"{datos['progreso_general']}%"])
-        
-        # Para que Excel lo lea bien (con tildes), devolvemos el string crudo y en la vista lo encodeamos con utf-8-sig
-        return output.getvalue()
 
     @staticmethod
     def generar_pdf_cna(response):

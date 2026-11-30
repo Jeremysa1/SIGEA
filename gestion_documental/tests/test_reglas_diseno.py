@@ -9,6 +9,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.test import SimpleTestCase
+from django.template.loader import get_template
 
 BASE = Path(settings.BASE_DIR)
 CSS_SISTEMA = BASE / 'static' / 'css' / 'sigea'
@@ -62,6 +63,9 @@ class TodasLasPlantillasTest(SimpleTestCase):
         todas = {p.relative_to(BASE).as_posix() for p in BASE.glob('apps/*/templates/**/*.html')}
         todas |= {p.relative_to(BASE).as_posix() for p in BASE.glob('templates/**/*.html')}
         self.assertEqual(sorted(todas - set(PLANTILLAS_MIGRADAS)), [])
+        for ruta in sorted(todas):
+            with self.subTest(plantilla=ruta):
+                get_template(ruta.split('templates/', 1)[1])
 
 
 ESTILO_DE_DATOS = re.compile(r'^\s*(--[a-z-]+\s*:\s*[^;]+;?\s*)+$')

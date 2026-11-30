@@ -57,34 +57,3 @@ class StorageService:
         # Guardar usando el storage backend configurado
         saved_path = default_storage.save(relative_path, file)
         return saved_path
-
-    @staticmethod
-    def delete_document(path):
-        """
-        Elimina un archivo del sistema de almacenamiento.
-
-        Args:
-            path: Ruta relativa del archivo a eliminar
-        """
-        if path and default_storage.exists(path):
-            default_storage.delete(path)
-
-    @staticmethod
-    def get_document_url(path):
-        """
-        Obtiene la URL pública de un documento.
-
-        Args:
-            path: Ruta relativa del archivo
-
-        Returns:
-            str: URL del archivo
-        """
-        if path and default_storage.exists(path):
-            return default_storage.url(path)
-        return None
-
-    @staticmethod
-    def file_exists(path):
-        """Verifica si un archivo existe."""
-        return default_storage.exists(path)

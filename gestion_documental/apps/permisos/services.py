@@ -52,45 +52,6 @@ class PermisoService:
         )
         return permiso
 
-    @staticmethod
-    def revocar_permiso(usuario, documento):
-        """Revoca todos los permisos de un usuario sobre un documento."""
-        PermisoDocumento.objects.filter(
-            usuario=usuario,
-            documento=documento,
-        ).delete()
-
-    @staticmethod
-    def verificar_permiso(usuario, documento, tipo='ver'):
-        """
-        Verifica si un usuario tiene un permiso específico sobre un documento.
-        tipo puede ser 'ver' o 'descargar'.
-        """
-        try:
-            permiso = PermisoDocumento.objects.get(
-                usuario=usuario,
-                documento=documento,
-            )
-            if tipo == 'ver':
-                return permiso.puede_ver
-            elif tipo == 'descargar':
-                return permiso.puede_descargar
-        except PermisoDocumento.DoesNotExist:
-            return False
-
-    @staticmethod
-    def listar_permisos_documento(documento):
-        """Lista todos los permisos asignados a un documento."""
-        return PermisoDocumento.objects.filter(
-            documento=documento
-        ).select_related('usuario', 'otorgado_por')
-
-    @staticmethod
-    def listar_permisos_usuario(usuario):
-        """Lista todos los permisos de un usuario."""
-        return PermisoDocumento.objects.filter(
-            usuario=usuario
-        ).select_related('documento')
 
     # ─── VERIFICACIÓN DE ACCESO ──────────────────────────────────
 

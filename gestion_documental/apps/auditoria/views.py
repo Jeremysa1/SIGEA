@@ -69,7 +69,6 @@ def lista_auditoria(request):
         'acciones': RegistroAuditoria.Accion.choices,
     })
 
-import csv
 from django.http import HttpResponse
 
 @login_required
