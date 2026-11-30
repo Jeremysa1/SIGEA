@@ -14,7 +14,7 @@ Centraliza, organiza y protege las evidencias de cada factor CNA en un solo luga
 ![Django](https://img.shields.io/badge/Django-6.1-0C4B33?logo=django&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
-![Pruebas](https://img.shields.io/badge/pruebas-109%20OK-2f7a5f)
+![Pruebas](https://img.shields.io/badge/pruebas-147%20OK-2f7a5f)
 ![WCAG](https://img.shields.io/badge/accesibilidad-WCAG%202.1%20AA-142a59)
 ![Seguridad](https://img.shields.io/badge/seguridad-Zero--Trust-142a59)
 
@@ -170,7 +170,7 @@ Todas las pantallas funcionan a 375 px: las tablas pasan a tarjetas, la navegaci
 
 ## 🛡️ Seguridad
 
-SIGEA pasó por una auditoría de seguridad completa y se corrigieron **todos** sus hallazgos: críticos, altos, medios y bajos. Las revisiones están documentadas en [`gestion_documental/informes/`](gestion_documental/informes/).
+SIGEA incorpora controles de acceso, recuperación de cuentas y validaciones reforzados mediante revisión de código y pruebas automatizadas. Los hallazgos corregidos, las comprobaciones y los pendientes operativos están en la [revisión general](gestion_documental/informes/revision-general-2026-11-27.md) y en [`gestion_documental/informes/`](gestion_documental/informes/).
 
 <details>
 <summary><b>Ver los controles de seguridad</b></summary>
@@ -207,8 +207,8 @@ SIGEA pasó por una auditoría de seguridad completa y se corrigieron **todos** 
 <br>
 
 ```bash
-git clone https://github.com/Jeremysa1/Docuflow-prototype.git
-cd Docuflow-prototype/gestion_documental
+git clone https://github.com/Jeremysa1/SIGEA.git
+cd SIGEA/gestion_documental
 ```
 
 ```bash
@@ -237,6 +237,8 @@ Abre http://localhost:8000. En Linux o macOS usa `venv/bin/python` en lugar de `
 
 </details>
 
+Las cuentas se crean desde **Usuarios → Agregar usuario**, exclusivamente por la Decana. Define correo, rol, programa y contraseña inicial; la cuenta queda habilitada para acceso inmediato y las credenciales se entregan personalmente. El registro público está desactivado.
+
 <details>
 <summary><b>Pruebas</b></summary>
 <br>
@@ -245,7 +247,7 @@ Abre http://localhost:8000. En Linux o macOS usa `venv/bin/python` en lugar de `
 ./venv/Scripts/python.exe manage.py test tests
 ```
 
-Son 109 pruebas: permisos, aprobación, votación Zero-Trust, versionado, auditoría, autenticación, riesgos de la auditoría, paneles por rol y reglas del sistema de diseño (sin estilos en línea, sin colores fuera de los tokens, sin textos menores de 12 px).
+Son 147 pruebas: permisos, aprobación, votación Zero-Trust, versionado, auditoría, autenticación, riesgos de la auditoría, paneles por rol y reglas del sistema de diseño (sin estilos en línea, sin colores fuera de los tokens, sin textos menores de 12 px). Incluyen regresiones de recuperación de contraseña, permisos de descarga, reclasificación sensible, formularios con CSRF y reglas compartidas entre servicios y admin. GitHub Actions ejecuta la suite con PostgreSQL en cada push y pull request.
 
 </details>
 
@@ -275,10 +277,10 @@ flowchart TB
 <br>
 
 ```text
-Docuflow-prototype/
+SIGEA/
 ├── gestion_documental/          # Proyecto Django
 │   ├── apps/                    # Un módulo por dominio
-│   │   ├── usuarios/            # Autenticación, roles, invitaciones
+│   │   ├── usuarios/            # Autenticación, roles, credenciales
 │   │   ├── documentos/          # Evidencias, revisión, métricas CNA
 │   │   ├── versiones/           # Historial y restauración
 │   │   ├── permisos/            # Accesos y votación Zero-Trust

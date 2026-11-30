@@ -32,9 +32,10 @@ class PanelesPorRolTest(MediaTestCase):
         self.assertEqual(resp.status_code, 200)
         return resp.content.decode()
 
-    def test_decana_ve_huella_matriz_cola_y_pulso(self):
+    def test_decana_ve_resumen_matriz_cola_y_pulso(self):
         html = self.html(self.decana)
-        self.assertEqual(html.count('class="sg-huella__col"'), 12)
+        self.assertIn('max="205" value="4"', html)
+        self.assertNotIn('class="sg-huella__col"', html)
         self.assertIn('4 / 205', html)
         self.assertIn('sg-matriz', html)
         self.assertIn('Informe viejo', html)
@@ -44,7 +45,7 @@ class PanelesPorRolTest(MediaTestCase):
 
     def test_coordinadora_ve_su_cola_y_tiempos(self):
         html = self.html(self.coord)
-        self.assertIn('tu cola de revisión', html)
+        self.assertIn('Tu cola de revisión', html)
         self.assertIn('Informe viejo', html)
         self.assertIn('7 días', html)
         self.assertIn('Tiempo de revisión', html)
@@ -52,8 +53,8 @@ class PanelesPorRolTest(MediaTestCase):
 
     def test_docente_solo_ve_lo_suyo(self):
         html = self.html(self.docente)
-        self.assertIn('tus evidencias del último año', html)
-        self.assertIn('sg-huella--personal', html)
+        self.assertIn('Tus evidencias del último año', html)
+        self.assertIn('sg-resumen-estados', html)
         self.assertIn('Falta la firma', html)
         self.assertIn('Subir evidencia', html)
         self.assertIn('sg-chip--codigo', html)
@@ -66,6 +67,30 @@ class PanelesPorRolTest(MediaTestCase):
         html = self.html(self.decana)
         self.assertIn('0 / 205', html)
         self.assertIn('No hay evidencias por revisar', html)
+        self.assertIn('El avance comienza con la primera evidencia', html)
+        self.assertNotIn('El factor más lejos', html)
+
+    def test_docente_sin_evidencias_tiene_una_sola_guia_para_empezar(self):
+        Documento.all_objects.all().delete()
+        html = self.html(self.docente)
+        self.assertEqual(html.count('Subir mi primera evidencia'), 1)
+        self.assertIn('Prepara tu archivo', html)
+        self.assertNotIn('Todavía no tienes evidencias', html)
+        self.assertNotIn('sg-huella', html)
+        self.assertNotIn('Últimos avisos', html)
+
+    def test_resumen_de_facultad_incluye_todos_los_estados(self):
+        self.login(self.decana)
+        respuesta = self.client.get(PANEL)
+        self.assertEqual(respuesta.context['banner_estados'], {
+            'total': 6, 'aprobadas': 4, 'pendientes': 1, 'rechazadas': 1,
+        })
+
+    def test_sin_aprobaciones_no_se_destaca_un_factor_arbitrario(self):
+        Documento.objects.filter(estado='APROBADO').delete()
+        html = self.html(self.decana)
+        self.assertNotIn('El factor más lejos', html)
+        self.assertIn('Las primeras evidencias están en revisión', html)
 
     def test_navegacion_respeta_el_rol(self):
         html = self.html(self.docente)

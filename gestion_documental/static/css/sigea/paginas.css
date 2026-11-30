@@ -1,6 +1,19 @@
 /* Ajustes propios de cada página (sin colores ni tamaños fuera de tokens). */
 
 /* Panel: zona de alerta bajo el banner */
+.sg-inicio { display: grid; gap: var(--sg-e-6); padding: var(--sg-e-5); border: 1px solid var(--sg-renglon); border-radius: var(--sg-r-3); background: var(--sg-blanco); box-shadow: var(--sg-sombra-suave); }
+.sg-inicio__texto { display: grid; justify-items: start; align-content: center; gap: var(--sg-e-3); }
+.sg-inicio__icono { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: var(--sg-r-2); background: var(--sg-pendiente-fondo); color: var(--sg-accion); }
+.sg-inicio__etiqueta { font-size: var(--sg-t-1); font-weight: 700; color: var(--sg-grad-4); }
+.sg-inicio__texto h2 { font-size: var(--sg-t-4); text-wrap: balance; }
+.sg-inicio__texto > p:not(.sg-inicio__etiqueta) { font-size: var(--sg-t-2); color: var(--sg-texto-2); max-width: 44ch; }
+.sg-inicio__pasos { display: grid; align-content: center; gap: var(--sg-e-5); list-style: none; margin: 0; padding: 0; counter-reset: paso; }
+.sg-inicio__pasos li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); column-gap: var(--sg-e-3); row-gap: var(--sg-e-1); counter-increment: paso; }
+.sg-inicio__pasos li::before { content: counter(paso); grid-row: span 2; display: grid; place-items: center; width: 2rem; height: 2rem; font-size: var(--sg-t-2); font-weight: 700; color: var(--sg-marca); background: var(--sg-grad-0); border: 1px solid var(--sg-renglon); border-radius: var(--sg-r-2); }
+.sg-inicio__pasos strong { font-size: var(--sg-t-2); }
+.sg-inicio__pasos span { color: var(--sg-texto-2); font-size: var(--sg-t-2); }
+@media (min-width: 1100px) { .sg-inicio { grid-template-columns: 1fr 1fr; padding: var(--sg-e-6); gap: var(--sg-e-7); } }
+
 .sg-alerta-franja {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--sg-e-3);
   padding: var(--sg-e-3) var(--sg-e-4); border-radius: var(--sg-r-2);

@@ -155,9 +155,11 @@ class EventosUsuariosTest(MediaTestCase):
         self.client.post('/usuarios/gestion/agregar/', {
             'nombre': 'Ana', 'apellido': 'Gómez', 'email': 'ana.gomez@test.co',
             'rol': 'DOCENTE_PLANTA', 'programa_id': self.programa.id,
+            'password': 'Evidencia-CNA-2026!',
         })
         nuevo = Usuario.objects.get(email='ana.gomez@test.co')
         self.assertIn('ana.gomez@test.co', ultimo('CREO_USUARIO', usuario=self.decana).detalle)
+        self.assertNotIn('Evidencia-CNA-2026!', ultimo('CREO_USUARIO', usuario=self.decana).detalle)
 
         self.client.post(f'/usuarios/gestion/{nuevo.id}/habilitar/')
         self.client.post(f'/usuarios/gestion/{nuevo.id}/deshabilitar/')

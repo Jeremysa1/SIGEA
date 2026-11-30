@@ -61,7 +61,7 @@ class PantallasTest(MediaTestCase):
         self.assertIn('dos de estas personas', html)
 
     def test_acceso_sin_sesion(self):
-        for url in ('/login/', '/login/registro/', '/login/recuperar/'):
+        for url in ('/login/', '/login/recuperar/'):
             with self.subTest(url=url):
                 resp = self.client.get(url)
                 self.assertEqual(resp.status_code, 200)

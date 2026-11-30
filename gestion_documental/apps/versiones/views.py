@@ -27,7 +27,7 @@ def _denegar(request, documento, detalle, mensaje):
 
 
 def _puede_versionar(usuario, documento):
-    return usuario == documento.autor or usuario.rol in ('COORDINADOR', 'DECANA')
+    return PermisoService.puede_modificar(usuario, documento)
 
 
 @login_required

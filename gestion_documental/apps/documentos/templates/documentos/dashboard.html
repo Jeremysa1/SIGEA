@@ -74,6 +74,22 @@
   {% else %}
     {% include "componentes/banner_huella.html" with modo="personal" personal=personal titular=banner_titular cifra=banner_cifra cifra_detalle=banner_detalle nota=banner_nota acciones=banner_acciones %}
 
+    {% if sin_evidencias %}
+    <section class="sg-inicio" aria-labelledby="primera-evidencia-titulo">
+      <div class="sg-inicio__texto">
+        <span class="sg-inicio__icono" aria-hidden="true">{% icono "file-plus" %}</span>
+        <p class="sg-inicio__etiqueta">Empieza aquí</p>
+        <h2 id="primera-evidencia-titulo">Tu primera evidencia, paso a paso</h2>
+        <p>Convierte un documento de tu programa en una evidencia para la acreditación.</p>
+        <a class="sg-btn sg-btn--primario" href="{% url 'documentos:subir' %}">Subir mi primera evidencia{% icono "arrow-right" %}</a>
+      </div>
+      <ol class="sg-inicio__pasos" role="list">
+        <li><strong>Prepara tu archivo</strong><span>PDF, Word, Excel o PowerPoint. Máximo 10 MB.</span></li>
+        <li><strong>Clasifica la evidencia</strong><span>Escribe un título y elige el factor CNA, el programa y la categoría.</span></li>
+        <li><strong>Envíala a revisión</strong><span>La Coordinadora la revisará. Aquí verás su estado y si necesita correcciones.</span></li>
+      </ol>
+    </section>
+    {% else %}
     {% if rechazadas_recientes %}
     <section class="sg-hoja" aria-labelledby="rechazos-titulo">
       <header class="sg-hoja__cabeza"><h2 id="rechazos-titulo">{% icono "file-x" %}Necesitan tu corrección</h2></header>
@@ -138,6 +154,7 @@
         {% endif %}
       </section>
     </div>
+    {% endif %}
   {% endif %}
 
 </div>

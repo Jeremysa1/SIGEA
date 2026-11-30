@@ -72,6 +72,7 @@ typography:
 rounded:
   r-1: "4px"
   r-2: "8px"
+  r-3: "14px"
   pill: "999px"
 spacing:
   e-1: "4px"
@@ -173,8 +174,8 @@ components:
   banner-huella:
     backgroundColor: "{colors.marca}"
     textColor: "{colors.blanco}"
-    rounded: "{rounded.r-2}"
-    padding: "32px 32px 24px"
+    rounded: "{rounded.r-3}"
+    padding: "24px 32px"
 ---
 
 # Design System: SIGEA
@@ -183,7 +184,7 @@ components:
 
 **Creative North Star: "Matriz de autoevaluación"**
 
-SIGEA se lee como la matriz del informe de autoevaluación CNA. Cada número es cantidad frente a meta ("4 / 20", "6 / 205"), y la gradación de cumplimiento del CNA (sin evidencia, no se cumple, insatisfactorio, aceptable, alto grado, pleno) es la única escala de azules del sistema: la misma en las celdas de la matriz, en los chips de factor, en las barras y en la huella del banner. Si un azul aparece, significa un grado.
+SIGEA se lee como la matriz del informe de autoevaluación CNA. Cada número es cantidad frente a meta ("4 / 20", "6 / 205"), y la gradación de cumplimiento del CNA (sin evidencia, no se cumple, insatisfactorio, aceptable, alto grado, pleno) es la única escala de azules del sistema: la misma en las celdas de la matriz, en los chips de factor y en las barras de cumplimiento. El azul institucional también identifica la navegación, las acciones y el encabezado del panel.
 
 El mundo es azul institucional y blanco. Un riel lateral azul marca (#142a59) con texto blanco sostiene la navegación; el trabajo ocurre sobre blanco, separado por renglones finos, en hojas planas con borde de 1 px y no en tarjetas decorativas. La densidad es de documento de trabajo: tablas, listas de filas, metadatos en definición, todo con cifras tabulares. Un único azul vivo (#1f4fd1) se reserva para la acción pendiente del usuario y para el foco.
 
@@ -203,7 +204,7 @@ El estado nunca depende solo del color: aprobado es sólido, pendiente lleva bor
 Azul institucional y blanco, con una escala secuencial de azules que codifica cumplimiento y una familia de estados semánticos siempre acompañados de forma.
 
 ### Primary
-- **Azul marca SIGEA** (marca): riel lateral, banner huella, barra inferior móvil, texto principal, títulos de fila y página actual de la paginación. Es también el último grado (pleno) de la gradación.
+- **Azul marca SIGEA** (marca): riel lateral, resumen del panel, barra inferior móvil, texto principal, títulos de fila y página actual de la paginación. Es también el último grado (pleno) de la gradación.
 - **Azul marca medio** (marca-2): hover sobre superficies de marca (enlaces del riel, botones dentro del banner) y avatar de marca.
 - **Azul marca claro** (marca-3): contadores sobre el riel, divisor del pie del riel, barra de desplazamiento del riel.
 
@@ -214,7 +215,7 @@ Azul institucional y blanco, con una escala secuencial de azules que codifica cu
 - **Sin evidencia** (grad-0): fondo casi blanco con borde de renglón y texto secundario; pista vacía de las barras de meta.
 - **No se cumple** (grad-1) y **Insatisfactorio** (grad-2): azules pálidos con texto azul marca. grad-1 también es el fondo de contadores, avatares y resaltado de búsqueda; grad-2 es el color de selección de texto y de las barras del pulso.
 - **Aceptable** (grad-3) y **Alto grado** (grad-4): azules medios con texto blanco. grad-3 también tiñe los iconos de estado vacío, las barras de tiempos de revisión y los nodos de la línea de tiempo.
-- **Pleno** (grad-5): el azul marca. Sobre el banner azul, la barra plena se pinta blanca para seguir siendo la más intensa.
+- **Pleno** (grad-5): el azul marca, usado en la matriz y las barras de cumplimiento.
 
 ### Estados
 - **Aprobado** (ok / ok-fondo): verde bosque, borde sólido, icono de visto.
@@ -245,12 +246,12 @@ Azul institucional y blanco, con una escala secuencial de azules que codifica cu
 **Character:** Una sola familia de trabajo, de oficina pública, sobria y legible; la jerarquía sale del peso (800 en títulos, 700 en etiquetas) y del tamaño, nunca de una segunda familia. Todo el cuerpo usa cifras tabulares para que "4 / 20" se alinee en columna.
 
 ### Hierarchy
-- **Display** (800, clamp(2.5rem, 5vw, 3.5rem), 1, -0.03em): solo la cifra grande del banner huella y el código de las páginas de error.
+- **Display** (800, clamp(2.5rem, 5vw, 3.5rem), 1, -0.03em): el código de las páginas de error. El balance del panel usa una cifra menor para equilibrar estados y acciones.
 - **Headline** (800, 2rem, 1.2): el h1 de página.
-- **Title** (800, 1.25rem, 1.2): h2, titular del banner (700, 1,3), total del pulso, marca del riel. El h3 baja a 1rem en 700.
+- **Title** (800, 1.25rem, 1.2): h2, total del pulso, marca del riel. El h3 baja a 1rem en 700.
 - **Body** (400, 1rem, 1.5): texto corriente, campos de formulario. Cabeceras de página limitadas a 70ch.
 - **Body small** (0.875rem): tablas, botones (700), enlaces del riel (600), etiquetas de campo (700), avisos (600).
-- **Label** (700, 0.75rem): chips de factor, estados, metadatos, ayudas de campo, códigos de la huella. Las cabeceras de tabla y los títulos de grupo del riel usan esta etiqueta en mayúsculas con 0.04em de tracking.
+- **Label** (700, 0.75rem): chips de factor, estados, metadatos, ayudas de campo, códigos de los factores. Las cabeceras de tabla y los títulos de grupo del riel usan esta etiqueta en mayúsculas con 0.04em de tracking.
 
 ### Named Rules
 **The Seis Pasos Rule.** Solo existen 12, 14, 16, 20 y 32 px y el display fluido de 40 a 56 px. El display se reserva para una cifra por pantalla.
@@ -267,7 +268,7 @@ Por debajo de 768 px las tablas se vuelven fichas apiladas con la etiqueta de ca
 
 ## Elevation & Depth
 
-Sistema plano. La profundidad viene de renglones de 1 px, del cambio blanco a papel y del bloque azul marca del riel y el banner. Las hojas en reposo no tienen sombra. La sombra existe solo para lo que flota sobre la página.
+La profundidad viene del cambio entre blanco y papel, de los bordes y de sombras discretas. El resumen del panel combina una superficie azul institucional con una tarjeta blanca de cifras; usa la sombra suave y esquinas de 14 px. La guía de primera evidencia comparte ese tratamiento. Las tablas y listas conservan su densidad de documento de trabajo.
 
 ### Shadow Vocabulary
 - **Hoja flotante** (`box-shadow: 0 12px 32px -8px rgba(20, 42, 89, 0.28), 0 2px 6px rgba(20, 42, 89, 0.12)`): diálogos de confirmación, hoja "Más" móvil, resultados del buscador, enlace de salto.
@@ -278,7 +279,7 @@ Sistema plano. La profundidad viene de renglones de 1 px, del cambio blanco a pa
 
 ## Shapes
 
-Esquinas contenidas: 8 px para contenedores, botones, campos, avisos, banner y diálogos; 4 px para chips, estados, celdas de matriz y la punta de las barras. Los círculos quedan para avatares, puntos de notificación y nodos de línea de tiempo; la píldora (999 px) solo para contadores y la pista de la barra de meta. Los bordes son de 1 px; los de estado y los punteados de pendiente de 1,5 px. El borde punteado es un dispositivo propio del mundo: significa pendiente o vacío (estado pendiente, envejecido, zona de carga de archivo, pozo de la huella, votos sin emitir) y no se usa como adorno.
+Esquinas contenidas: 8 px para contenedores, botones, campos, avisos y diálogos; el resumen del panel usa el radio r-3 (14 px); 4 px para chips, estados, celdas de matriz y la punta de las barras. Los círculos quedan para avatares, puntos de notificación y nodos de línea de tiempo; la píldora (999 px) solo para contadores y la pista de la barra de meta. Los bordes son de 1 px; los de estado y los punteados de pendiente de 1,5 px. El borde punteado es un dispositivo propio del mundo: significa pendiente o vacío (estado pendiente, envejecido, zona de carga de archivo, votos sin emitir) y no se usa como adorno.
 
 ## Components
 
@@ -324,8 +325,13 @@ La firma del sistema: "F3 · 4 / 20".
 - **Móvil:** barra inferior azul marca con icono y etiqueta de 12 px; la página actual pasa a blanco y engrosa el trazo del icono a 2,25.
 - **Pestañas de filtro:** texto de 14 px en 700, subrayado de 2 px azul marca para la actual, con contador en píldora grad-1.
 
-### Banner huella (firma)
-Bloque azul marca de esquinas de 8 px. A la izquierda el saludo, el titular (20 px) y la cifra display con su detalle ("6 / 205"), nota y acciones. A la derecha 12 columnas de 11rem (6rem en móvil): para directivas, una por factor F1 a F12 con altura igual al avance frente a meta y tono igual a su grado, sobre un pozo punteado blanco translúcido; para el docente, los 12 meses personales apilados por estado (aprobadas blancas sólidas, en revisión punteadas, rechazadas rayadas). Cada columna lleva código y "n/meta" debajo y una leyenda de grados. Las barras crecen desde la base en 300 ms escalonadas 40 ms; con movimiento reducido no se animan.
+### Resumen del panel
+Superficie azul institucional con una variación suave hacia marca-2, esquinas de 14 px y sombra discreta. El saludo y el rol preceden al título; la nota explica el siguiente paso y las acciones dependen del trabajo de cada rol. Una tarjeta blanca reúne el total y los estados: aprobadas, en revisión y por corregir. Las directivas ven además el avance frente a la meta CNA mediante un elemento `progress` nativo, etiquetado y con el valor cero explícito. El detalle de los doce factores permanece en la matriz inferior.
+
+El componente se adapta a su contenedor: dos columnas cuando dispone de espacio y una columna en móvil. En el ancho menor, la cifra se alinea con la etiqueta para reducir la altura sin ocultar datos. No se muestran columnas vacías ni se destaca un factor arbitrario cuando todavía no hay aprobaciones.
+
+### Estados vacíos
+Icono azul sobre una superficie azul clara, título breve, explicación y una acción cuando exista un siguiente paso útil. El texto se alinea a la izquierda y el bloque usa espacio contenido. El docente sin documentos ve una sola guía con tres pasos y la acción «Subir mi primera evidencia»; las tarjetas de actividad y avisos aparecen cuando ya hay evidencias.
 
 ### Matriz factor × programa
 Tabla con 3 px de separación entre celdas de 44 px de alto y 4 px de esquina, pintadas en la gradación con "n / meta"; al pasar el puntero, anillo de 2 px azul de acción; la fila de total lleva contorno marca. En móvil, lista por factor.

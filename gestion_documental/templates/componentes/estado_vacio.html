@@ -1,7 +1,9 @@
 {% load sigea %}
-<div class="sg-vacio">
-  {% icono icono|default:"inbox" "sg-vacio__icono" %}
-  <h3>{{ titulo }}</h3>
-  {% if texto %}<p>{{ texto }}</p>{% endif %}
-  {% if accion_url %}<a class="sg-btn {{ accion_clase|default:'sg-btn--primario' }}" href="{{ accion_url }}">{{ accion_texto }}</a>{% endif %}
+<div class="sg-vacio sg-vacio--guiado">
+  <span class="sg-vacio__marca" aria-hidden="true">{% icono icono|default:"inbox" "sg-vacio__icono" %}</span>
+  <div class="sg-vacio__cuerpo">
+    <h3>{{ titulo }}</h3>
+    {% if texto %}<p>{{ texto }}</p>{% endif %}
+    {% if accion_url %}<a class="sg-btn {{ accion_clase|default:'sg-btn--primario' }}" href="{{ accion_url }}">{{ accion_texto }}{% icono "arrow-right" %}</a>{% endif %}
+  </div>
 </div>

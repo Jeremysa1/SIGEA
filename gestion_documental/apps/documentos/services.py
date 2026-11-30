@@ -10,6 +10,7 @@ from core.utils.helpers import ReglaNegocioError
 from django.db.models import Q, Count
 from django.core.cache import cache
 from django.utils import timezone
+from django.db import transaction
 
 from core.cache_stats import bump_stats, conteo_cacheado
 
@@ -24,6 +25,43 @@ class DocumentoService:
     """Servicio para la gestión de documentos."""
 
     @staticmethod
+    @transaction.atomic
+    def actualizar_metadatos(documento_id, usuario, cambios, request=None):
+        """Aplica permisos, validación, revisión, accesos y auditoría como una operación."""
+        from apps.permisos.services import PermisoService
+        documento = Documento.objects.select_for_update().get(pk=documento_id)
+        if not PermisoService.puede_modificar(usuario, documento):
+            raise PermissionError('No tienes permiso para editar esta evidencia.')
+        campos = {'titulo', 'descripcion', 'programa', 'categoria', 'factor_cna',
+                  'fecha_vigencia', 'visibilidad', 'es_sensible'}
+        if set(cambios) - campos:
+            raise ReglaNegocioError('Solo puedes editar los metadatos de la evidencia.')
+        era_sensible = documento.es_sensible
+        hay_cambios = any(getattr(documento, campo) != valor for campo, valor in cambios.items())
+        for campo, valor in cambios.items():
+            setattr(documento, campo, valor)
+        if (usuario.rol == 'DOCENTE_PLANTA' and usuario.programa_academico_id
+                and documento.programa_id != usuario.programa_academico_id):
+            raise ReglaNegocioError('Solo puedes asignar evidencias a tu programa.')
+        documento.full_clean()
+        volvio_a_revision = (hay_cambios and usuario.rol not in ('DECANA', 'COORDINADOR')
+                             and documento.estado == Documento.Estado.APROBADO)
+        if volvio_a_revision:
+            documento.estado = Documento.Estado.PENDIENTE
+        if not hay_cambios:
+            return documento, False
+        documento.save()
+        if documento.es_sensible and not era_sensible:
+            PermisoService.invalidar_accesos_por_sensibilidad(documento, usuario, request)
+        if volvio_a_revision:
+            NotificacionService.notificar_revisores(
+                documento, f'«{documento.titulo}» volvió a revisión tras actualizar sus datos.', actor=usuario)
+        AuditService.log(usuario=usuario, accion='EDITO_METADATOS', documento=documento,
+                         request=request, detalle='Se actualizaron los metadatos del documento.')
+        bump_stats()
+        return documento, volvio_a_revision
+
+    @staticmethod
     def crear_documento(titulo, descripcion, archivo, programa, categoria,
                         autor, requiere_aprobacion=True,
                         es_sensible=False,
@@ -32,6 +70,8 @@ class DocumentoService:
         Crea un nuevo documento aplicando reglas de aprobación por rol.
         """
         # Regla de negocio por rol
+        from core.utils.helpers import validar_archivo_subido
+        validar_archivo_subido(archivo)
         if autor.rol == 'DOCENTE_PLANTA':
             requiere_aprobacion = True  # Forzar siempre
             estado = 'PENDIENTE'
@@ -92,8 +132,8 @@ class DocumentoService:
         # Permisos usando nueva lógica
         tiene_acceso = PermisoService.usuario_tiene_acceso(usuario, doc)
         # M6: nadie revisa su propia evidencia
-        puede_aprobar = usuario.rol in ('COORDINADOR', 'DECANA') and doc.estado == 'PENDIENTE' and doc.autor_id != usuario.id
-        puede_descargar = tiene_acceso
+        puede_aprobar = PermisoService.puede_revisar(usuario, doc)
+        puede_descargar = PermisoService.usuario_tiene_acceso(usuario, doc, tipo='descargar')
         puede_ver = tiene_acceso
         
         if not puede_ver:
@@ -101,11 +141,7 @@ class DocumentoService:
 
         # Verificar si el usuario puede gestionar accesos
         # Regla facultad: autor, COORDINADOR (única de facultad) o DECANA.
-        puede_gestionar_accesos = (
-            usuario == doc.autor or
-            usuario.rol == 'COORDINADOR' or
-            usuario.rol == 'DECANA'
-        )
+        puede_gestionar_accesos = PermisoService.puede_modificar(usuario, doc)
 
         # Contar solicitudes pendientes
         solicitudes_pendientes_count = 0
@@ -131,17 +167,14 @@ class DocumentoService:
 
 
     @staticmethod
-    def busqueda_avanzada(usuario, query=None, categoria_id=None,
-                          factor_cna=None, estado=None,
-                          fecha_desde=None, fecha_hasta=None,
-                          autor_query=None, vigente=None,
-                          visibilidad_filter=None, orden=None, programa_id=None):
-        """Búsqueda avanzada con todos los filtros y ordenamiento dinámico."""
+    def documentos_visibles(usuario):
+        """Base común de descubrimiento para la búsqueda avanzada y rápida."""
+        from apps.permisos.services import PermisoService
         queryset = Documento.objects.select_related('programa', 'categoria', 'autor')
-
-        # Rol filtrado base con lógica de visibilidad
-        if usuario.rol in ('COORDINADOR', 'DECANA'):
-            pass  # Ven todo el sistema
+        if not PermisoService.usuario_activo(usuario):
+            return queryset.none()
+        if usuario.is_superuser or usuario.rol in ('COORDINADOR', 'DECANA'):
+            return queryset
         else:
             es_autor = Q(autor=usuario)
             tiene_permiso = Q(permisos__usuario=usuario, permisos__puede_ver=True)
@@ -153,6 +186,16 @@ class DocumentoService:
             queryset = queryset.filter(
                 es_autor | tiene_permiso | es_institucional | es_mismo_programa
             ).distinct()
+        return queryset
+
+    @staticmethod
+    def busqueda_avanzada(usuario, query=None, categoria_id=None,
+                          factor_cna=None, estado=None,
+                          fecha_desde=None, fecha_hasta=None,
+                          autor_query=None, vigente=None,
+                          visibilidad_filter=None, orden=None, programa_id=None):
+        """Búsqueda avanzada con todos los filtros y ordenamiento dinámico."""
+        queryset = DocumentoService.documentos_visibles(usuario)
 
         # Filtros
         from core.utils.helpers import parse_fecha_segura, inicio_dia
@@ -209,15 +252,19 @@ class DocumentoService:
     @staticmethod
     def _validar_revision(documento, usuario):
         """M6: solo se decide sobre evidencias en revisión y nunca sobre las propias."""
+        from apps.permisos.services import PermisoService
+        if not PermisoService.usuario_activo(usuario) or usuario.rol not in ('COORDINADOR', 'DECANA'):
+            raise ReglaNegocioError('Solo las directivas pueden revisar evidencias.')
         if documento.estado != Documento.Estado.PENDIENTE:
             raise ReglaNegocioError(f'«{documento.titulo}» ya no está en revisión.')
         if documento.autor_id == usuario.id:
             raise ReglaNegocioError(f'«{documento.titulo}» es tuya: debe revisarla otra persona.')
 
     @staticmethod
+    @transaction.atomic
     def aprobar_documento(documento_id, usuario, request=None):
         """Aprueba un documento y notifica al autor."""
-        documento = Documento.objects.get(pk=documento_id)
+        documento = Documento.objects.select_for_update().get(pk=documento_id)
         DocumentoService._validar_revision(documento, usuario)
 
         # Regla facultad: 1 Coordinadora para toda la facultad -> puede aprobar de cualquier programa.
@@ -243,10 +290,14 @@ class DocumentoService:
         return documento
 
     @staticmethod
+    @transaction.atomic
     def rechazar_documento(documento_id, usuario, comentario, request=None):
         """Rechaza un documento y notifica al autor."""
-        documento = Documento.objects.get(pk=documento_id)
+        documento = Documento.objects.select_for_update().get(pk=documento_id)
         DocumentoService._validar_revision(documento, usuario)
+
+        if not comentario or not comentario.strip():
+            raise ReglaNegocioError('El motivo de rechazo es obligatorio.')
 
         # Regla facultad: 1 Coordinadora para toda la facultad -> puede rechazar de cualquier programa.
 
@@ -278,10 +329,8 @@ class DocumentoService:
         documento = Documento.all_objects.get(pk=documento_id)
 
         # H-02: solo autor, DECANA o COORDINADOR (única de facultad) pueden enviar a papelera.
-        if usuario is None or not getattr(usuario, 'is_authenticated', False):
-            raise PermissionError("Inicia sesión para eliminar evidencias.")
-        es_autor = (usuario == documento.autor or getattr(usuario, 'pk', None) == getattr(documento, 'autor_id', None))
-        if not (es_autor or getattr(usuario, 'rol', None) in ('DECANA', 'COORDINADOR')):
+        from apps.permisos.services import PermisoService
+        if not PermisoService.puede_modificar(usuario, documento, incluir_papelera=True):
             raise PermissionError("No tienes permiso para eliminar este documento.")
 
         documento.is_deleted = True
@@ -304,10 +353,8 @@ class DocumentoService:
         documento = Documento.all_objects.get(pk=documento_id)
 
         # H-02: mismo control que eliminar.
-        if usuario is None or not getattr(usuario, 'is_authenticated', False):
-            raise PermissionError("Inicia sesión para restaurar evidencias.")
-        es_autor = (usuario == documento.autor or getattr(usuario, 'pk', None) == getattr(documento, 'autor_id', None))
-        if not (es_autor or getattr(usuario, 'rol', None) in ('DECANA', 'COORDINADOR')):
+        from apps.permisos.services import PermisoService
+        if not PermisoService.puede_modificar(usuario, documento, incluir_papelera=True):
             raise PermissionError("No tienes permiso para restaurar este documento.")
         
         documento.is_deleted = False
@@ -328,7 +375,7 @@ class DocumentoService:
         from ..permisos.services import PermisoService
         doc = Documento.objects.get(pk=documento_id)
         
-        puede_descargar = PermisoService.usuario_tiene_acceso(usuario, doc)
+        puede_descargar = PermisoService.usuario_tiene_acceso(usuario, doc, tipo='descargar')
         if not puede_descargar:
             raise PermissionError("No tienes permiso para descargar este documento.")
 
@@ -477,6 +524,40 @@ class DocumentoService:
 
 class ReporteService:
     """Servicio para la generación de reportes y estadísticas."""
+
+    @staticmethod
+    def generar_excel_cna():
+        """Entrega un XLSX real con las mismas cifras del reporte PDF/CSV."""
+        from io import BytesIO
+        from openpyxl import Workbook
+        from openpyxl.styles import Font, PatternFill
+        from core.utils.helpers import sanear_celda_excel
+
+        datos = ReporteService.obtener_estadisticas_cna()
+        libro = Workbook()
+        hoja = libro.active
+        hoja.title = 'Factores CNA'
+        hoja.append(['Factor', 'Nombre', 'Meta requerida', 'Aprobados', 'En revisión',
+                     'Faltantes', 'Porcentaje de cumplimiento'])
+        for factor in datos['factores']:
+            hoja.append([factor['codigo'], sanear_celda_excel(factor['nombre']), factor['meta'],
+                         factor['aprobados'], factor['pendientes'], factor['faltantes'],
+                         factor['porcentaje'] / 100])
+            hoja.cell(hoja.max_row, 7).number_format = '0%'
+        hoja.append(['TOTALES', '', datos['total_requeridos'], datos['total_aprobados'],
+                     sum(f['pendientes'] for f in datos['factores']), datos['total_faltantes'],
+                     datos['progreso_general'] / 100])
+        hoja.cell(hoja.max_row, 7).number_format = '0%'
+        for celda in hoja[1]:
+            celda.font = Font(bold=True, color='FFFFFF')
+            celda.fill = PatternFill('solid', fgColor='142A59')
+        for columna, ancho in {'A': 12, 'B': 75, 'C': 18, 'D': 16, 'E': 16, 'F': 16, 'G': 30}.items():
+            hoja.column_dimensions[columna].width = ancho
+        hoja.freeze_panes = 'C2'
+        hoja.auto_filter.ref = f'A1:G{hoja.max_row - 1}'
+        salida = BytesIO()
+        libro.save(salida)
+        return salida.getvalue()
 
     @staticmethod
     def obtener_estadisticas_cna():

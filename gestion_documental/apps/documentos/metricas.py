@@ -119,7 +119,12 @@ class MetricasService:
             }
             limite = timezone.now() - timedelta(days=DIAS_ENVEJECIDO)
             envejecidos = Documento.objects.filter(estado='PENDIENTE', fecha_modificacion__lt=limite).count()
-            pendientes_total = Documento.objects.filter(estado='PENDIENTE').count()
+            estados = Documento.objects.aggregate(
+                total=Count('pk'),
+                aprobadas=Count('pk', filter=Q(estado='APROBADO')),
+                pendientes=Count('pk', filter=Q(estado='PENDIENTE')),
+                rechazadas=Count('pk', filter=Q(estado='RECHAZADO')),
+            )
             celdas = [
                 MetricasService._celda(codigo, filas.get(codigo, {}).get('aprobados', 0),
                                        filas.get(codigo, {}).get('pendientes', 0))
@@ -129,7 +134,8 @@ class MetricasService:
                 'celdas': celdas,
                 'total_aprobados': sum(c.aprobados for c in celdas),
                 'total_meta': sum(c.meta for c in celdas),
-                'pendientes': pendientes_total,
+                'pendientes': estados['pendientes'],
+                'estados': estados,
                 'pendientes_envejecidos': envejecidos,
             }
         datos = conteo_cacheado('metricas:huella', consulta)

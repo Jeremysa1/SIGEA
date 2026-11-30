@@ -18,6 +18,7 @@ from apps.notificaciones.services import NotificacionService
 from apps.versiones.models import Version
 from core.cache_stats import bump_stats
 from core.services.audit_service import AuditService
+from core.utils.helpers import ReglaNegocioError
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,12 @@ class VersionService:
     def _bloquear_documento(documento_id):
         """Bloquea la fila del documento: serializa la numeración de versiones."""
         return Documento.objects.select_for_update().get(pk=documento_id)
+
+    @staticmethod
+    def _validar_autor(usuario, documento):
+        from apps.permisos.services import PermisoService
+        if not PermisoService.puede_modificar(usuario, documento):
+            raise ReglaNegocioError('Solo el autor o un directivo pueden modificar las versiones.')
 
     @staticmethod
     def _asegurar_version_inicial(documento):
@@ -90,6 +97,7 @@ class VersionService:
 
         with transaction.atomic():
             documento = VersionService._bloquear_documento(documento_id)
+            VersionService._validar_autor(autor, documento)
             VersionService._asegurar_version_inicial(documento)
             version = Version.objects.create(
                 documento=documento,
@@ -135,6 +143,7 @@ class VersionService:
         with transaction.atomic():
             version = Version.objects.select_related('documento').get(pk=version_id)
             documento = VersionService._bloquear_documento(version.documento_id)
+            VersionService._validar_autor(usuario, documento)
 
             # Copia física: la versión restaurada es un archivo nuevo e independiente.
             with version.archivo.open('rb') as origen:

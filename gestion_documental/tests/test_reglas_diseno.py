@@ -48,7 +48,6 @@ PLANTILLAS_MIGRADAS = [
     'apps/notificaciones/templates/notificaciones/lista.html',
     'apps/usuarios/templates/usuarios/_acceso.html',
     'apps/usuarios/templates/usuarios/login.html',
-    'apps/usuarios/templates/usuarios/registro.html',
     'apps/usuarios/templates/usuarios/recuperar_contrasena.html',
     'apps/usuarios/templates/usuarios/confirmar_email.html',
     'apps/usuarios/templates/usuarios/validar_token.html',

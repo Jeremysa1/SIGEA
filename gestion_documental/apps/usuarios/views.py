@@ -56,68 +56,6 @@ def login_view(request):
     })
 
 
-def registro_view(request):
-    """Vista de registro público de usuarios."""
-    if request.user.is_authenticated:
-        if request.user.rol == 'DOCENTE_PLANTA':
-            return redirect('documentos:mis_documentos')
-        return redirect('documentos:dashboard')
-
-    error = None
-    if request.method == 'POST':
-        nombre_completo = request.POST.get('nombre_completo', '')
-        email = request.POST.get('email', '').strip().lower()
-        # H-hardening: el registro público solo crea DOCENTE_PLANTA; se ignora cualquier rol enviado
-        rol = 'DOCENTE_PLANTA'
-        password = request.POST.get('password', '')
-        password_confirm = request.POST.get('password_confirm', '')
-
-        from django.core.validators import validate_email
-        from core.utils.helpers import obtener_ip_cliente, throttle_fijo
-        try:
-            validate_email(email)
-            correo_valido = True
-        except DjangoValidationError:
-            correo_valido = False
-
-        # M9: máximo 5 registros por hora desde una misma IP
-        if throttle_fijo(f"sigea:throttle:registro:{obtener_ip_cliente(request) or 'sin-ip'}", 5, 3600):
-            error = 'Hiciste demasiados registros seguidos. Inténtalo de nuevo en una hora.'
-        elif not nombre_completo.strip():
-            error = 'Escribe tu nombre completo.'
-        elif not correo_valido:
-            error = 'Escribe un correo válido.'
-        elif password != password_confirm:
-            error = "Las contraseñas no coinciden."
-        else:
-            try:
-                # R3-05: misma política que el resto del sistema (validators de settings)
-                validate_password(password)
-            except DjangoValidationError as e:
-                error = ' '.join(e.messages)
-            else:
-                try:
-                    partes = nombre_completo.strip().split(' ', 1)
-                    nombre = partes[0]
-                    apellido = partes[1] if len(partes) > 1 else ''
-
-                    # Crear usuario
-                    user = UsuarioService.crear_usuario(nombre, apellido, email, rol, None, request=request)
-                    user.set_password(password)
-                    user.esta_habilitado = False  # Siempre requiere habilitación de la Decana
-                    user.save()
-
-                    messages.success(request, 'Cuenta creada exitosamente. Un administrador debe habilitarla para que puedas iniciar sesión.')
-                    return redirect('auth:login')
-                except ReglaNegocioError as e:
-                    error = str(e)
-                except Exception:
-                    logger.exception('Error en el registro público')
-                    error = MSG_ERROR_GENERICO
-
-    return render(request, 'usuarios/registro.html', {'error': error})
-
-
 @login_required
 def logout_view(request):
     """Vista de cierre de sesión (solo POST)."""
@@ -138,6 +76,7 @@ def recuperar_contrasena_view(request):
             request.session['recovery_email'] = email
             request.session.pop('token_validado', None)
             request.session.pop('recovery_email_validado', None)
+            request.session.pop('recovery_autorizacion', None)
             return redirect('auth:confirmar_email')
     else:
         form = RecuperarContrasenaForm()
@@ -159,6 +98,7 @@ def confirmar_email_view(request):
         # R2-01: el token nuevo invalida cualquier validación anterior
         request.session.pop('token_validado', None)
         request.session.pop('recovery_email_validado', None)
+        request.session.pop('recovery_autorizacion', None)
         return redirect('auth:validar_token')
 
     return render(request, 'usuarios/confirmar_email.html', {
@@ -183,6 +123,7 @@ def validar_token_view(request):
             # R2-01: la validación queda ligada al email validado, no a la sesión en abstracto
             request.session['token_validado'] = True
             request.session['recovery_email_validado'] = email
+            request.session['recovery_autorizacion'] = resultado['autorizacion']
             return redirect('auth:nueva_contrasena')
         else:
             error = resultado['error']
@@ -203,6 +144,7 @@ def reenviar_token_view(request):
             # R2-01: el token nuevo invalida cualquier validación anterior
             request.session.pop('token_validado', None)
             request.session.pop('recovery_email_validado', None)
+            request.session.pop('recovery_autorizacion', None)
             messages.success(request, 'Código reenviado exitosamente.')
     return redirect('auth:validar_token')
 
@@ -228,12 +170,14 @@ def nueva_contrasena_view(request):
             if nueva != confirmar:
                 error = 'Las contraseñas no coinciden.'
             else:
-                resultado = UsuarioService.cambiar_contrasena(email, nueva)
+                resultado = UsuarioService.cambiar_contrasena(
+                    email, nueva, autorizacion=request.session.get('recovery_autorizacion'))
                 if resultado['exito']:
                     # Limpiar sesión de recuperación
                     request.session.pop('recovery_email', None)
                     request.session.pop('token_validado', None)
                     request.session.pop('recovery_email_validado', None)
+                    request.session.pop('recovery_autorizacion', None)
                     messages.success(
                         request,
                         'Contraseña cambiada exitosamente. Inicia sesión con tu nueva contraseña.'
@@ -300,8 +244,8 @@ def agregar_usuario_view(request):
         programa_id = request.POST.get('programa_id')
         try:
             UsuarioService.crear_usuario(nombre, apellido, email, rol, programa_id or None,
-                                         actor=request.user, request=request)
-            messages.success(request, f'Creaste la cuenta de {nombre} {apellido}. Le enviamos una invitación a {email} para que cree su contraseña.')
+                                         actor=request.user, request=request, password=request.POST.get('password', ''))
+            messages.success(request, f'Creaste y habilitaste la cuenta de {nombre} {apellido}. Entrega personalmente el correo {email} y la contraseña que definiste.')
         except ReglaNegocioError as e:
             messages.error(request, str(e))
         except Exception:

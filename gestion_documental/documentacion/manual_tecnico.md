@@ -6,8 +6,8 @@
 **Contexto de Uso:** Facultades universitarias que requieren organizar documentación por programas académicos, factores de acreditación y roles de responsabilidad.
 
 ### Stack Tecnológico
-- **Framework Principal:** Django 4.2+
-- **Lenguaje:** Python 3.x
+- **Framework Principal:** Django 6.1 (versiones fijadas en requirements.lock)
+- **Lenguaje:** Python 3.12
 - **Base de Datos:** PostgreSQL
 - **Frontend:** plantillas Django + sistema de diseño SIGEA (`static/css/sigea/`, CSS propio por capas) + iconos Lucide en sprite local + JavaScript sin framework (`static/js/sigea.js`)
 - **Dependencias Clave:**
@@ -72,7 +72,7 @@ El esquema es relacional, optimizado con índices en búsquedas frecuentes (tít
 
 | Entidad | Relaciones Clave | Restricciones |
 | :--- | :--- | :--- |
-| `Usuario` | FK a `ProgramaAcademico` | Email único, Username único. |
+| `Usuario` | FK a `ProgramaAcademico` | Correo no vacío único sin distinguir mayúsculas; username único. |
 | `Documento` | FK a `Usuario`, `Categoria`, `Programa` | Título requerido, Archivo máx 500 caracteres de ruta. |
 | `SolicitudAcceso` | FK a `Usuario`, `Documento` | `unique_together` (solicitante, documento). |
 | `VotoAccesoSensible`| FK a `SolicitudAcceso`, `Usuario` | `unique_together` (solicitud, votante). |
@@ -87,10 +87,10 @@ El archivo `datos_iniciales.json` incluye:
 
 ## 5. Autenticación y Control de Acceso
 - **Mecanismo:** Autenticación por Email/Password mediante el backend de Django personalizado en `UsuarioService`.
-- **Habilitación Obligatoria:** Los usuarios registrados no pueden entrar hasta que la **Decana** los habilite manualmente (`esta_habilitado=True`).
+- **Habilitación Obligatoria:** La **Decana** crea cuentas habilitadas con correo, rol, programa y contraseña inicial; entrega las credenciales personalmente. No hay registro público. Puede suspender y habilitar después el acceso.
 - **Sistema de Roles:**
   - `DECANA`: Acceso total, gestión de usuarios, auditoría global.
-  - `COORDINADOR`: Gestión de documentos y solicitudes de su programa.
+  - `COORDINADOR`: Revisión de evidencias y solicitudes de todos los programas de la facultad.
   - `DOCENTE_PLANTA`: Carga de documentos, visualización de documentos permitidos.
 - **Decoradores:**
   - `@role_required('ROL')`: Restringe vistas por jerarquía.
@@ -124,7 +124,7 @@ El archivo `datos_iniciales.json` incluye:
 - **Archivos:** Extensiones permitidas: `.pdf`, `.docx`, `.xlsx`, `.pptx`. Tamaño máximo: **10MB**.
 - **Seguridad de Password:** Validadores estándar de Django activos (longitud, similitud, tipos de caracteres).
 - **Sesión:** Expira tras **15 minutos** de inactividad (`SESSION_COOKIE_AGE = 900`).
-- **Bloqueo:** Tras múltiples intentos fallidos (lógica en `UsuarioService`), la cuenta se bloquea temporalmente.
+- **Bloqueo:** Los intentos se limitan por IP y combinación de cuenta e IP, también en el admin; una IP ajena no bloquea globalmente la cuenta.
 
 ---
 
@@ -156,7 +156,7 @@ El archivo `datos_iniciales.json` incluye:
 ## 8b. Sistema de diseño (spec 002)
 
 - **Dirección:** "Matriz de autoevaluación". El avance se expresa siempre como *cantidad frente a meta* y se colorea con la gradación CNA (0 sin evidencia, 1–59 % no se cumple, 60–69 % insatisfactorio, 70–79 % aceptable, 80–89 % alto grado, ≥90 % pleno). Detalle visual en `DESIGN.md`.
-- **CSS:** `static/css/sigea/main.css` importa por capas `tokens.css` (únicos colores, tamaños y espacios permitidos), `base.css`, `componentes.css` (`sg-*`), `graficos.css` (huella, matriz, pulso), `shell.css` (riel lateral y barra móvil) y `paginas.css`.
+- **CSS:** `static/css/sigea/main.css` importa por capas `tokens.css` (únicos colores, tamaños y espacios permitidos), `base.css`, `componentes.css` (`sg-*`), `graficos.css` (resumen del panel, matriz, pulso), `shell.css` (riel lateral y barra móvil) y `paginas.css`.
 - **Plantillas:** `templates/base.html` (shell), `templates/componentes/` (banner_huella, matriz, cola_revision, tiempos, pulso, estado_vacio, chip_factor, estado_documento) y `templates/403.html`, `404.html`, `500.html`.
 - **Template tags** (`{% load sigea %}`, en `core/templatetags/sigea.py`): `icono`, `chip_factor`, `chip_factor_codigo`, `estado_documento`, filtros `plural` e `iniciales`.
 - **Métricas:** `apps/documentos/metricas.py` (`MetricasService`): `gradacion`, `huella_facultad`, `matriz_factor_programa`, `cola_revision`, `tiempos_revision`, `pulso_30_dias` (directivas) y `huella_personal` (docente: solo sus datos). Se cachean con `conteo_cacheado` y se invalidan con `bump_stats()`.
@@ -171,7 +171,7 @@ El archivo `datos_iniciales.json` incluye:
 | Ruta | Método | Descripción |
 | :--- | :--- | :--- |
 | `/login/` | GET/POST | Inicio de sesión. |
-| `/usuarios/registro/` | GET/POST | Registro público (requiere habilitación posterior). |
+| `/usuarios/gestion/agregar/` | POST | Creación de cuentas y credenciales por la Decana. |
 | `/documentos/dashboard/` | GET | Panel principal según rol. |
 | `/documentos/subir/` | GET/POST | Carga de nuevos archivos. |
 | `/documentos/busqueda/` | GET | Búsqueda con filtros avanzados. |
@@ -186,17 +186,24 @@ El archivo `datos_iniciales.json` incluye:
 ## 10. Estado Actual del Sistema
 
 ### ✅ Implementado
-- Autenticación completa con bloqueo de seguridad y recuperación por token.
+- Autenticación con límites de intentos y recuperación mediante código y autorización firmada de vigencia limitada.
 - Dashboard dinámico para 3 roles con estadísticas reales.
 - Carga de documentos con metadatos (CNA) y almacenamiento organizado.
 - Flujo de aprobación/rechazo funcional.
-- Sistema Zero-Trust con votación ponderada (2 votos para aprobación).
-- Trazabilidad total mediante logs de auditoría.
+- Sistema Zero-Trust con votación (2 votos favorables para aprobación).
+- Registro de acciones relevantes mediante logs de auditoría.
 - Notificaciones internas por acciones clave.
 
 ### ⚠️ Limitaciones / Pendientes
 - **Previsualización de Office:** solo los PDF se ven dentro de la página; Word, Excel y PowerPoint se descargan.
 - **Pruebas:** ejecutar con `manage.py test tests`. Los scripts heredados `tests/qa_*.py` trabajan sobre la base real y se ejecutan a mano con `manage.py shell`; no deben renombrarse a `test_*.py`.
-- **Edición de Documentos:** Actualmente no se pueden editar los metadatos de un documento una vez subido (solo se puede subir una nueva versión).
-- **Eliminación Física:** La eliminación de documentos borra el archivo del disco, pero no hay una "papelera de reciclaje" intermedia.
-- **Reportes:** La exportación a CSV/PDF de estadísticas de acreditación está en fase inicial.
+- **Edición de documentos:** los metadatos se editan mediante DocumentoService.actualizar_metadatos, con autorización, validación, auditoría e invalidación de caché. Los cambios que requieren revisión notifican a la revisora.
+- **Papelera:** los documentos admiten baja lógica y restauración; no se entregan archivos de documentos eliminados.
+- **Reportes:** exportación CNA a Excel y reportes PDF implementados. La revisión general detalla sus pruebas y correcciones.
+
+
+## 11. Revisión del 27 de noviembre de 2026
+
+La suite suma 147 pruebas. Documentos, versiones, solicitudes, votos y permisos son de consulta en el admin; las operaciones de negocio se realizan mediante servicios con validación de permisos. Las búsquedas comparten la selección de documentos visibles. Lectura y descarga se autorizan por separado.
+
+La migración usuarios.0008_email_unico impide correos duplicados sin distinguir mayúsculas y exige resolver los duplicados existentes antes de aplicarla. Los resultados y límites de la revisión están en [el informe general](../informes/revision-general-2026-11-27.md).

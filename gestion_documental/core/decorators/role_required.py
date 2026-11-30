@@ -8,7 +8,7 @@ from functools import wraps
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404
 
-from apps.permisos.models import PermisoDocumento
+from apps.permisos.services import PermisoService
 from apps.documentos.models import Documento
 
 
@@ -55,29 +55,7 @@ def document_permission_required(permission_type='ver'):
 
             documento = get_object_or_404(Documento, pk=documento_id)
 
-            # El autor siempre tiene permisos completos
-            if documento.autor == request.user:
-                return view_func(request, *args, **kwargs)
-
-            # Roles administrativos tienen acceso completo
-            if request.user.rol in ('DECANA', 'COORDINADOR'):
-                return view_func(request, *args, **kwargs)
-
-            # Verificar permisos específicos
-            try:
-                permiso = PermisoDocumento.objects.get(
-                    usuario=request.user,
-                    documento=documento,
-                )
-                if permission_type == 'ver' and permiso.puede_ver:
-                    return view_func(request, *args, **kwargs)
-                elif permission_type == 'descargar' and permiso.puede_descargar:
-                    return view_func(request, *args, **kwargs)
-            except PermisoDocumento.DoesNotExist:
-                pass
-
-            # Si el documento es compartido, permitir ver
-            if permission_type == 'ver' and documento.es_compartido:
+            if PermisoService.usuario_tiene_acceso(request.user, documento, tipo=permission_type):
                 return view_func(request, *args, **kwargs)
 
             raise PermissionDenied('Acceso denegado. No tiene permisos para realizar esta acción sobre el documento.')

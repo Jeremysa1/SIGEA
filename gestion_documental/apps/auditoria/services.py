@@ -3,6 +3,8 @@ Servicios del módulo de auditoría.
 
 Contiene la lógica de negocio para registrar y consultar actividades.
 """
+from html import escape
+
 from django.db import models
 from django.db.models import Q
 # pyrefly: ignore [missing-import]
@@ -220,9 +222,9 @@ class AuditoriaService:
             table_data.append([
                 fecha,
                 hora,
-                Paragraph(usuario_str, normal_style),
+                Paragraph(escape(usuario_str), normal_style),
                 reg.get_accion_display(),
-                Paragraph(doc_desc, normal_style),
+                Paragraph(escape(doc_desc or ''), normal_style),
                 ip
             ])
         

@@ -13,20 +13,28 @@
     <div class="sg-cabecera__acciones">
       <details class="sg-desplegable">
         <summary class="sg-btn sg-btn--primario">{% icono "user-plus" %}<span>Agregar usuario</span></summary>
-        <form method="post" action="{% url 'usuarios:agregar_usuario' %}" class="sg-hoja sg-hoja__cuerpo sg-form">
+        <form method="post" action="{% url 'usuarios:agregar_usuario' %}" class="sg-hoja sg-hoja__cuerpo sg-form" aria-label="Crear usuario">
           {% csrf_token %}
           <div class="sg-form__fila sg-form__fila--2">
-            <div class="sg-campo"><label for="n-nombre">Nombre</label><input id="n-nombre" name="nombre" required></div>
-            <div class="sg-campo"><label for="n-apellido">Apellido</label><input id="n-apellido" name="apellido" required></div>
+            <div class="sg-campo"><label for="n-nombre">Nombre</label><input id="n-nombre" name="nombre" autocomplete="section-nuevo given-name" required></div>
+            <div class="sg-campo"><label for="n-apellido">Apellido</label><input id="n-apellido" name="apellido" autocomplete="section-nuevo family-name" required></div>
           </div>
-          <div class="sg-campo"><label for="n-email">Correo institucional</label><input id="n-email" name="email" type="email" required></div>
+          <div class="sg-campo"><label for="n-email">Correo institucional</label><input id="n-email" name="email" type="email" autocomplete="section-nuevo username" spellcheck="false" required></div>
           <div class="sg-form__fila sg-form__fila--2">
             <div class="sg-campo"><label for="n-rol">Rol</label>
               <select id="n-rol" name="rol"><option value="DOCENTE_PLANTA">Docente de planta</option><option value="COORDINADOR">Coordinadora</option></select></div>
             <div class="sg-campo"><label for="n-programa">Programa</label>
               <select id="n-programa" name="programa_id"><option value="">Sin programa</option>{% for p in programas %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</select></div>
           </div>
-          <p class="sg-campo__ayuda">La persona entra con "¿Olvidaste tu contraseña?" para crear su clave.</p>
+          <div class="sg-campo">
+            <label for="n-password">Contraseña inicial (obligatoria)</label>
+            <div class="sg-campo-clave">
+              <input id="n-password" name="password" type="password" autocomplete="section-nuevo new-password" minlength="8" aria-describedby="n-clave-ayuda" required>
+              <button type="button" data-alternar-clave aria-controls="n-password" aria-pressed="false" aria-label="Mostrar contraseña">{% icono "eye-off" "sg-clave__oculta" %}{% icono "eye" "sg-clave__visible" %}</button>
+            </div>
+            <p id="n-clave-ayuda" class="sg-campo__ayuda">Usa al menos 8 caracteres, una mayúscula y un símbolo (!@#$%^&amp;*). Evita datos personales y claves comunes.</p>
+          </div>
+          <p class="sg-campo__ayuda">La cuenta queda habilitada. Entrega personalmente el correo y la contraseña a su titular; no se enviará una invitación.</p>
           <button type="submit" class="sg-btn sg-btn--primario">Crear usuario</button>
         </form>
       </details>

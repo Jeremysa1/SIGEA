@@ -6,7 +6,6 @@ app_name = 'auth'
 
 urlpatterns = [
     path('', views.login_view, name='login'),
-    path('registro/', views.registro_view, name='registro'),
     path('logout/', views.logout_view, name='logout'),
     path('recuperar/', views.recuperar_contrasena_view, name='recuperar_contrasena'),
     path('recuperar/confirmar/', views.confirmar_email_view, name='confirmar_email'),

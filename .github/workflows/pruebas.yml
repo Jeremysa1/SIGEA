@@ -1,0 +1,50 @@
+name: Pruebas SIGEA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  django:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: sigea_ci
+          POSTGRES_USER: sigea_ci
+          POSTGRES_PASSWORD: sigea_ci_solo_pruebas
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U sigea_ci -d sigea_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: gestion_documental
+    env:
+      DEBUG: 'True'
+      SECRET_KEY: 'ci-exclusiva-no-usar-en-produccion-2026-sigea-pruebas'
+      DB_NAME: sigea_ci
+      DB_USER: sigea_ci
+      DB_PASSWORD: sigea_ci_solo_pruebas
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: gestion_documental/requirements.lock
+      - run: python -m pip install -r requirements.lock
+      - run: python -m pip check
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test tests --noinput
+      - run: python manage.py collectstatic --noinput

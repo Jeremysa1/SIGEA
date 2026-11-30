@@ -8,7 +8,7 @@ web
 
 ## Users
 
-- **Decana** (una por facultad): supervisa todos los programas, habilita usuarios, aprueba
+- **Decana** (una por facultad): supervisa todos los programas, crea cuentas y credenciales, habilita usuarios, aprueba
   evidencias y consulta la auditoría. Necesita saber de un vistazo cuánto falta para la
   acreditación y qué está atascado.
 - **Coordinadora** (una para toda la facultad): revisa y aprueba lo que suben los docentes de
@@ -34,6 +34,7 @@ auditoría que sirve como evidencia del propio proceso.
 
 ## Operating Context
 
+- Alta de usuarios: la Decana crea las cuentas y sus contraseñas iniciales y entrega las credenciales personalmente. No hay registro público ni solicitudes de cuenta desde el acceso.
 - Flujo: el docente sube → la Coordinadora revisa (aprueba o rechaza con motivo) → la Decana
   supervisa; las versiones nuevas de un docente vuelven a revisión.
 - Documentos sensibles: solicitud de acceso con motivo y votación de autor, Coordinadora y Decana.

@@ -6,6 +6,7 @@ así como el catálogo de programas académicos.
 """
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models.functions import Lower
 
 
 class ProgramaAcademico(models.Model):
@@ -74,6 +75,10 @@ class Usuario(AbstractUser):
         verbose_name = 'Usuario'
         verbose_name_plural = 'Usuarios'
         ordering = ['last_name', 'first_name']
+        constraints = [
+            models.UniqueConstraint(Lower('email'), condition=~models.Q(email=''),
+                                    name='usr_email_unico_ci'),
+        ]
         indexes = [
             models.Index(fields=['rol'], name='usr_rol_idx'),
         ]

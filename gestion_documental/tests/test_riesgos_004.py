@@ -12,6 +12,7 @@ from django.test import TestCase, override_settings
 from apps.documentos.models import Documento
 from apps.documentos.services import DocumentoService
 from apps.usuarios.models import Usuario
+from apps.usuarios.services import UsuarioService
 from core.utils.helpers import ReglaNegocioError, validar_archivo_subido
 from tests.factories import MediaTestCase, crear_documento, crear_programa, crear_usuario
 
@@ -88,35 +89,79 @@ class PoliticaUnicaTest(TestCase):
         for mala in ('corta1!', 'sinmayuscula123!', 'SinSimbolo1234', '12345678'):
             with self.subTest(clave=mala):
                 self.assertFalse(UsuarioService.cambiar_contrasena(u.email, mala)['exito'])
-        self.assertTrue(UsuarioService.cambiar_contrasena(u.email, 'Evidencia-CNA-2026!')['exito'])
+        UsuarioService.solicitar_recuperacion(u.email)
+        u.refresh_from_db()
+        prueba = UsuarioService.validar_token(u.email, u.token_recuperacion)['autorizacion']
+        self.assertTrue(UsuarioService.cambiar_contrasena(u.email, 'Evidencia-CNA-2026!', prueba)['exito'])
 
 
 class InvitacionTest(TestCase):
-    """M8: los usuarios creados por la Decana reciben invitación y pueden entrar."""
+    """La Decana crea cuentas habilitadas con credenciales entregadas personalmente."""
 
     def setUp(self):
         cache.clear()
         self.decana = crear_usuario('DECANA')
         self.client.force_login(self.decana)
 
-    def test_crear_envia_invitacion_y_el_enlace_es_de_un_solo_uso(self):
-        prog = crear_programa()
-        self.client.post('/usuarios/gestion/agregar/', {
-            'nombre': 'Ana', 'apellido': 'Ríos', 'email': 'ana@test.co',
-            'rol': 'DOCENTE_PLANTA', 'programa_id': prog.pk,
-        })
+    def datos(self, **cambios):
+        datos = {'nombre': 'Ana', 'apellido': 'Ríos', 'email': 'ana@test.co',
+                 'rol': 'DOCENTE_PLANTA', 'programa_id': crear_programa().pk,
+                 'password': 'Evidencia-CNA-2026!'}
+        datos.update(cambios)
+        return datos
+
+    def test_decana_crea_credenciales_y_la_cuenta_puede_entrar_sin_correo(self):
+        resp = self.client.post('/usuarios/gestion/agregar/', self.datos())
+        self.assertRedirects(resp, '/usuarios/gestion/', fetch_redirect_response=False)
         nuevo = Usuario.objects.get(email='ana@test.co')
         self.assertTrue(nuevo.esta_habilitado)
-        self.assertEqual(len(mail.outbox), 1)
-        enlace = re.search(r'http://testserver(/login/invitacion/[^\s]+)', mail.outbox[0].body).group(1)
+        self.assertTrue(nuevo.check_password('Evidencia-CNA-2026!'))
+        self.assertNotEqual(nuevo.password, 'Evidencia-CNA-2026!')
+        self.assertEqual(len(mail.outbox), 0)
+        self.client.logout()
+        resp = self.client.post('/login/', {'email': nuevo.email, 'password': 'Evidencia-CNA-2026!'})
+        self.assertRedirects(resp, '/documentos/dashboard/', fetch_redirect_response=False)
 
+    def test_contrasena_invalida_no_crea_cuenta(self):
+        for clave in ('', '123', 'evidencia-sin-mayuscula!'):
+            with self.subTest(clave=clave):
+                self.client.post('/usuarios/gestion/agregar/', self.datos(password=clave))
+                self.assertFalse(Usuario.objects.filter(email='ana@test.co').exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_docente_no_puede_crear_cuentas(self):
+        docente = crear_usuario()
+        self.client.force_login(docente)
+        self.assertEqual(self.client.post('/usuarios/gestion/agregar/', self.datos()).status_code, 403)
+        self.assertFalse(Usuario.objects.filter(email='ana@test.co').exists())
+        with self.assertRaises(ReglaNegocioError):
+            UsuarioService.crear_usuario('Ana', 'Ríos', 'ana@test.co', 'DOCENTE_PLANTA',
+                                         actor=docente, password='Evidencia-CNA-2026!')
+
+    def test_servicio_requiere_decana(self):
+        with self.assertRaises(ReglaNegocioError):
+            UsuarioService.crear_usuario('Ana', 'Ríos', 'ana@test.co', 'DOCENTE_PLANTA',
+                                         password='Evidencia-CNA-2026!')
+        self.assertFalse(Usuario.objects.filter(email='ana@test.co').exists())
+
+    def test_formulario_explica_entrega_personal_y_no_expone_claves(self):
+        resp = self.client.get('/usuarios/gestion/')
+        self.assertContains(resp, 'Contraseña inicial')
+        self.assertContains(resp, 'section-nuevo new-password')
+        self.assertContains(resp, 'Entrega personalmente')
+        self.assertNotContains(resp, 'value="Evidencia-CNA-2026!"')
+
+    def test_invitaciones_anteriores_siguen_siendo_de_un_solo_uso(self):
+        nuevo = crear_usuario(email='invitado@test.co')
+        nuevo.set_unusable_password()
+        nuevo.save(update_fields=['password'])
+        request = self.client.get('/usuarios/gestion/').wsgi_request
+        UsuarioService.enviar_invitacion(nuevo, request)
+        enlace = re.search(r'http://testserver(/login/invitacion/[^\s]+)', mail.outbox[0].body).group(1)
         self.client.logout()
         self.assertEqual(self.client.get(enlace).status_code, 200)
-        resp = self.client.post(enlace, {'nueva_contrasena': 'Evidencia-CNA-2026!',
-                                         'confirmar_contrasena': 'Evidencia-CNA-2026!'})
-        self.assertRedirects(resp, '/login/', fetch_redirect_response=False)
-        nuevo.refresh_from_db()
-        self.assertTrue(nuevo.check_password('Evidencia-CNA-2026!'))
+        self.client.post(enlace, {'nueva_contrasena': 'Evidencia-CNA-2026!',
+                                 'confirmar_contrasena': 'Evidencia-CNA-2026!'})
         self.assertEqual(self.client.get(enlace).status_code, 400)
 
     def test_enlace_alterado(self):
@@ -125,30 +170,20 @@ class InvitacionTest(TestCase):
 
 
 class RegistroTest(TestCase):
-    """M9: correo válido y límite por IP."""
+    """La creación de cuentas queda exclusivamente en manos de la institución."""
 
-    def setUp(self):
-        cache.clear()
+    def test_login_no_ofrece_registro(self):
+        resp = self.client.get('/login/')
+        self.assertNotContains(resp, 'Solicítala')
+        self.assertNotContains(resp, '/login/registro/')
+        self.assertContains(resp, '¿Olvidaste tu contraseña?')
 
-    def registrar(self, email, ip='10.1.1.1'):
-        return self.client.post('/login/registro/', {
-            'nombre_completo': 'Docente Nuevo', 'email': email,
-            'password': 'Evidencia-CNA-2026!', 'password_confirm': 'Evidencia-CNA-2026!',
-        }, REMOTE_ADDR=ip)
-
-    def test_correo_vacio_o_invalido(self):
-        for email in ('', 'no-es-correo'):
-            with self.subTest(email=email):
-                resp = self.registrar(email)
-                self.assertContains(resp, 'Escribe un correo válido')
+    def test_registro_publico_cerrado_para_get_y_post(self):
+        for metodo in (self.client.get, self.client.post):
+            resp = metodo('/login/registro/', {'nombre_completo': 'Docente Nuevo',
+                          'email': 'nuevo@test.co', 'password': 'Evidencia-CNA-2026!'})
+            self.assertEqual(resp.status_code, 404)
         self.assertFalse(Usuario.objects.exists())
-
-    def test_limite_por_ip(self):
-        for n in range(5):
-            self.registrar(f'docente{n}@test.co')
-        resp = self.registrar('otro@test.co')
-        self.assertContains(resp, 'demasiados registros')
-        self.assertEqual(Usuario.objects.count(), 5)
 
 
 class RevisionConControlesTest(MediaTestCase):

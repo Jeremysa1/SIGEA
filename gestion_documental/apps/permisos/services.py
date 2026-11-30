@@ -16,6 +16,26 @@ from core.utils.helpers import ReglaNegocioError
 class PermisoService:
     """Servicio para la gestión de permisos de documentos."""
 
+    @staticmethod
+    def usuario_activo(usuario):
+        return bool(getattr(usuario, 'is_authenticated', False)
+                    and getattr(usuario, 'is_active', False)
+                    and (getattr(usuario, 'esta_habilitado', False) or usuario.is_superuser))
+
+    @staticmethod
+    def puede_modificar(usuario, documento, incluir_papelera=False):
+        """Política común para metadatos, versiones, papelera y gestión de accesos."""
+        return bool(PermisoService.usuario_activo(usuario)
+                    and (incluir_papelera or not documento.is_deleted)
+                    and (usuario.pk == documento.autor_id
+                         or usuario.rol in ('COORDINADOR', 'DECANA')))
+
+    @staticmethod
+    def puede_revisar(usuario, documento):
+        return bool(PermisoService.usuario_activo(usuario) and not documento.is_deleted
+                    and usuario.rol in ('COORDINADOR', 'DECANA')
+                    and documento.estado == 'PENDIENTE' and usuario.pk != documento.autor_id)
+
     # ─── PERMISOS BÁSICOS ────────────────────────────────────────
 
     @staticmethod
@@ -96,7 +116,7 @@ class PermisoService:
         return permisos_ids, solicitudes_ids
 
     @staticmethod
-    def usuario_tiene_acceso(usuario, documento, _permisos_ids=None):
+    def usuario_tiene_acceso(usuario, documento, _permisos_ids=None, tipo='ver'):
         """
         Determina si un usuario tiene acceso REAL (detalle y descarga) a un documento.
         
@@ -105,20 +125,25 @@ class PermisoService:
         2. Directivos (COORDINADOR, DECANA): Acceso total administrativo.
         3. Docentes: Solo con permiso explícito (solicitud aprobada).
         """
+        if not PermisoService.usuario_activo(usuario) or tipo not in ('ver', 'descargar') or documento.is_deleted:
+            return False
         # Acceso total para Superusuario, Autor y Directivos
         if (usuario.is_superuser or 
-            documento.autor == usuario or 
+            documento.autor_id == usuario.pk or
             usuario.rol in ('COORDINADOR', 'DECANA')):
             return True
 
         # Acceso para Docentes solo si la solicitud fue aprobada
-        if _permisos_ids is not None:
+        if _permisos_ids is not None and tipo == 'ver':
             return documento.id in _permisos_ids
-        return PermisoDocumento.objects.filter(
+        permisos = PermisoDocumento.objects.filter(
             usuario=usuario,
             documento=documento,
             puede_ver=True
-        ).exists()
+        )
+        if tipo == 'descargar':
+            permisos = permisos.filter(puede_descargar=True)
+        return permisos.exists()
 
     # ─── SOLICITUDES DE ACCESO ───────────────────────────────────
 
@@ -196,14 +221,22 @@ class PermisoService:
     # ─── RESPUESTA A SOLICITUDES (DOCUMENTOS NORMALES) ───────────
 
     @staticmethod
+    @transaction.atomic
     def responder_solicitud_normal(solicitud_id, respondedor, decision, motivo_rechazo=None, request=None):
         """
         Responde una solicitud de acceso para documentos NO sensibles.
         Solo puede responder el autor del documento.
         """
-        solicitud = SolicitudAcceso.objects.select_related(
+        solicitud = SolicitudAcceso.objects.select_for_update().select_related(
             'documento', 'solicitante'
         ).get(pk=solicitud_id)
+
+        if solicitud.documento.es_sensible:
+            raise ReglaNegocioError('Los documentos sensibles requieren votación de dos personas.')
+        if solicitud.documento.is_deleted:
+            raise ReglaNegocioError('El documento está en la papelera.')
+        if decision not in ('APROBADA', 'RECHAZADA'):
+            raise ReglaNegocioError('Decisión no válida.')
 
         # Verificar que el respondedor sea el autor
         if respondedor != solicitud.documento.autor:
@@ -290,6 +323,9 @@ class PermisoService:
     def _aplicar_voto(solicitud, votante, voto, motivo_rechazo=None, request=None):
         """Aplica un voto con la solicitud ya bloqueada (llamar dentro de transaction.atomic)."""
         documento = solicitud.documento
+
+        if not documento.es_sensible or documento.is_deleted:
+            raise ReglaNegocioError('La solicitud no corresponde a un documento sensible disponible.')
 
         # Verificar que el votante tiene derecho a votar
         # Regla facultad: DECANA y COORDINADOR son únicos de facultad -> acceso total.
@@ -406,6 +442,18 @@ class PermisoService:
         return solicitud
 
     # ─── REVOCAR ACCESO ──────────────────────────────────────────
+
+    @staticmethod
+    @transaction.atomic
+    def invalidar_accesos_por_sensibilidad(documento, actor, request=None):
+        """Un permiso previo a la clasificación sensible no sustituye los dos votos."""
+        PermisoDocumento.objects.filter(documento=documento).delete()
+        SolicitudAcceso.objects.filter(documento=documento, estado='APROBADA').update(
+            estado='RECHAZADA', motivo_rechazo='El documento ahora es sensible. Solicita acceso de nuevo.',
+            fecha_respuesta=timezone.now(), respondido_por=actor,
+        )
+        AuditService.log(usuario=actor, accion='REVOCO_ACCESO', documento=documento, request=request,
+                         detalle='Permisos anteriores revocados al clasificar la evidencia como sensible.')
 
     @staticmethod
     def revocar_acceso(documento_id, usuario_id, revocador, request=None):

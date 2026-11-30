@@ -1,41 +1,36 @@
 """
-Backend de autenticación con bloqueo por intentos fallidos (R3-03).
-
-El lockout de UsuarioService solo cubría el login frontal; /admin/login/
-usaba ModelBackend sin límite. Este backend reutiliza los mismos campos
-(intentos_fallidos/bloqueado_hasta) para que ambos portales compartan
-la protección. El login frontal sigue usando check_password directo,
-así que no hay doble conteo.
+Autenticación del admin con límites por IP compartidos con el acceso frontal.
+Los fallos de un atacante no bloquean la cuenta para las demás direcciones.
 """
-from datetime import timedelta
-
 from django.contrib.auth.backends import ModelBackend
-from django.utils import timezone
+from django.core.cache import cache
+from core.utils.helpers import obtener_ip_cliente
 
 
 class BloqueoAdminBackend(ModelBackend):
-    """ModelBackend + bloqueo 3 intentos / 15 min (igual que el frontal)."""
+    """ModelBackend con límites por IP y por cuenta/IP durante 15 minutos."""
 
     def authenticate(self, request, username=None, password=None, **kwargs):
-        # pyrefly: ignore [missing-import]
         from apps.usuarios.models import Usuario
+        from .services import (_clave_ip, _clave_cuenta_ip, _fallos, _sumar_fallo,
+                               LIMITE_FALLOS_IP, LIMITE_FALLOS_CUENTA_IP)
 
-        if not username or not password:
+        username = username or kwargs.get(Usuario.USERNAME_FIELD)
+        if not username or password is None:
             return None
-        try:
-            user = Usuario.objects.get(username=username)
-        except Usuario.DoesNotExist:
+        user = Usuario.objects.filter(username=username).first()
+        identidad = user.email if user else username
+        ip = obtener_ip_cliente(request)
+        clave_ip, clave_cuenta = _clave_ip(ip), _clave_cuenta_ip(identidad, ip)
+        if _fallos(clave_ip) >= LIMITE_FALLOS_IP or _fallos(clave_cuenta) >= LIMITE_FALLOS_CUENTA_IP:
             return None
 
-        if user.bloqueado_hasta and user.bloqueado_hasta > timezone.now():
-            return None
-
-        if user.check_password(password):
-            return user if self.user_can_authenticate(user) else None
-
-        user.intentos_fallidos += 1
-        if user.intentos_fallidos >= 3:
-            user.bloqueado_hasta = timezone.now() + timedelta(minutes=15)
-            user.intentos_fallidos = 0
-        user.save(update_fields=['intentos_fallidos', 'bloqueado_hasta'])
+        if user is None:
+            Usuario().set_password(password)
+        elif (user.check_password(password) and self.user_can_authenticate(user)
+              and (user.esta_habilitado or user.is_superuser)):
+            cache.delete(clave_cuenta)
+            return user
+        _sumar_fallo(clave_ip)
+        _sumar_fallo(clave_cuenta)
         return None

@@ -10,6 +10,9 @@ from datetime import timedelta
 
 from django.contrib.auth import login, logout
 from django.core.mail import send_mail
+from django.core import signing
+from django.contrib.auth.tokens import default_token_generator
+from django.db import transaction
 from django.utils import timezone
 
 from .models import Usuario, ProgramaAcademico
@@ -82,13 +85,14 @@ class UsuarioService:
         # 0. M2: demasiados fallos desde esta IP, o para esta cuenta desde esta IP.
         #    No se evalúa la contraseña y la respuesta es la misma de siempre.
         if _fallos(clave_ip) >= LIMITE_FALLOS_IP or _fallos(clave_cuenta) >= LIMITE_FALLOS_CUENTA_IP:
-            fallo(Usuario.objects.filter(email=email).first(), 'Límite de intentos por IP', 429,
+            fallo(Usuario.objects.filter(email__iexact=email).first(), 'Límite de intentos por IP', 429,
                   "No pudimos verificar tu identidad", contar=False)
 
         # 1. Buscar usuario por email
         try:
-            user = Usuario.objects.get(email=email)
+            user = Usuario.objects.get(email__iexact=email)
         except Usuario.DoesNotExist:
+            Usuario().set_password(password)  # mismo coste de hash para cuentas inexistentes
             fallo(None, 'Correo no registrado', 401, "No pudimos verificar tu identidad")
 
         # 2. Verificar contraseña
@@ -130,6 +134,7 @@ class UsuarioService:
     # ─── RECUPERACIÓN DE CONTRASEÑA ──────────────────────────────
 
     @staticmethod
+    @transaction.atomic
     def solicitar_recuperacion(email):
         """
         Genera y envía un token de recuperación de 6 dígitos.
@@ -137,7 +142,7 @@ class UsuarioService:
         H-07: CSPRNG + throttle de re-emisión (no resetea intentos si hay token vigente reciente).
         """
         try:
-            user = Usuario.objects.get(email=email)
+            user = Usuario.objects.select_for_update().get(email__iexact=email)
         except Usuario.DoesNotExist:
             return True  # No revelar por seguridad
 
@@ -185,6 +190,7 @@ class UsuarioService:
         return enmascarar_email(email)
 
     @staticmethod
+    @transaction.atomic
     def validar_token(email, token):
         """
         Valida el token de recuperación.
@@ -195,7 +201,7 @@ class UsuarioService:
         invalido = {'valido': False, 'error': 'El código no es válido o ya expiró. Pide uno nuevo si lo necesitas.',
                     'intentos_restantes': None}
         try:
-            user = Usuario.objects.get(email=email)
+            user = Usuario.objects.select_for_update().get(email__iexact=email)
         except Usuario.DoesNotExist:
             return invalido
 
@@ -209,10 +215,31 @@ class UsuarioService:
             return invalido
 
         # Token válido - NO limpiar aún
-        return {'valido': True, 'error': None, 'intentos_restantes': 3 - user.token_intentos}
+        autorizacion = signing.dumps({
+            'uid': user.pk,
+            'token': user.token_recuperacion,
+            'estado': default_token_generator.make_token(user),
+        }, salt='sigea.recuperacion')
+        return {'valido': True, 'error': None, 'intentos_restantes': 3 - user.token_intentos,
+                'autorizacion': autorizacion}
 
     @staticmethod
-    def cambiar_contrasena(email, nueva_contrasena):
+    def _autorizacion_vigente(user, autorizacion):
+        if not autorizacion or not user.token_recuperacion or not user.token_expiracion:
+            return False
+        if user.token_expiracion <= timezone.now() or user.token_intentos >= 3:
+            return False
+        try:
+            prueba = signing.loads(autorizacion, salt='sigea.recuperacion', max_age=180)
+        except (signing.BadSignature, TypeError, ValueError):
+            return False
+        return (prueba.get('uid') == user.pk
+                and secrets.compare_digest(str(prueba.get('token', '')), user.token_recuperacion)
+                and default_token_generator.check_token(user, prueba.get('estado')))
+
+    @staticmethod
+    @transaction.atomic
+    def cambiar_contrasena(email, nueva_contrasena, autorizacion=None):
         """
         Cambia la contraseña validando políticas de seguridad.
         Retorna dict: {'exito': bool, 'error': str|None}
@@ -221,7 +248,7 @@ class UsuarioService:
         from django.core.exceptions import ValidationError
 
         try:
-            user = Usuario.objects.get(email=email)
+            user = Usuario.objects.select_for_update().get(email__iexact=email)
         except Usuario.DoesNotExist:
             return {'exito': False, 'error': 'No se pudo cambiar la contraseña.'}
 
@@ -230,6 +257,9 @@ class UsuarioService:
             validate_password(nueva_contrasena, user)
         except ValidationError as e:
             return {'exito': False, 'error': ' '.join(e.messages)}
+
+        if not UsuarioService._autorizacion_vigente(user, autorizacion):
+            return {'exito': False, 'error': 'La autorización expiró o ya fue utilizada. Pide un código nuevo.'}
 
         # Cambiar contraseña
         user.set_password(nueva_contrasena)
@@ -300,7 +330,7 @@ class UsuarioService:
         queryset = Usuario.objects.all().order_by('-date_joined')
         if rol:
             queryset = queryset.filter(rol=rol)
-        if programa:
+        if programa and str(programa).isdigit():
             queryset = queryset.filter(programa_academico_id=programa)
         if habilitado is not None:
             queryset = queryset.filter(esta_habilitado=habilitado)
@@ -316,15 +346,46 @@ class UsuarioService:
         AuditService.log(usuario=actor or afectado, accion=accion, request=request, detalle=detalle)
 
     @staticmethod
-    def crear_usuario(nombre, apellido, email, rol, programa_id=None, actor=None, request=None):
-        if Usuario.objects.filter(email=email).exists():
+    def sincronizar_privilegios(usuario):
+        """Los privilegios del admin se derivan del rol de negocio."""
+        usuario.is_staff = usuario.is_superuser = usuario.rol == Usuario.Rol.DECANA
+
+    @staticmethod
+    def validar_configuracion_usuario(usuario, rol, activo=True, habilitado=True, actor=None):
+        """Reglas de roles compartidas por la gestión de usuarios y el admin."""
+        if rol not in Usuario.Rol.values:
+            raise ReglaNegocioError('Rol inválido.')
+        anterior = Usuario.objects.filter(pk=usuario.pk).first() if usuario.pk else None
+        if anterior and actor and anterior.pk == actor.pk and rol != anterior.rol:
+            raise ReglaNegocioError('No puedes cambiar tu propio rol.')
+        if anterior and anterior.rol == 'DECANA' and (not activo or not habilitado):
+            raise ReglaNegocioError('No se puede deshabilitar a una DECANA.')
+        if activo and rol in ('DECANA', 'COORDINADOR'):
+            if Usuario.objects.filter(rol=rol, is_active=True).exclude(pk=usuario.pk).exists():
+                raise ReglaNegocioError(f'Ya existe un(a) {rol} activo(a). Solo puede haber uno(a).')
+        if anterior and anterior.is_active and anterior.rol in ('DECANA', 'COORDINADOR') and rol != anterior.rol:
+            if not Usuario.objects.filter(rol=anterior.rol, is_active=True).exclude(pk=usuario.pk).exists():
+                raise ReglaNegocioError(f'No se puede degradar al único {anterior.rol} activo.')
+
+    @staticmethod
+    def crear_usuario(nombre, apellido, email, rol, programa_id=None, actor=None, request=None, *, password=None):
+        from django.core.validators import validate_email
+        from django.core.exceptions import ValidationError
+        from django.contrib.auth.password_validation import validate_password
+        if actor is None or actor.rol != 'DECANA' or not actor.is_active or not actor.esta_habilitado:
+            raise ReglaNegocioError('Solo la Decana habilitada puede crear cuentas.')
+        if not (nombre or '').strip() or not (apellido or '').strip():
+            raise ReglaNegocioError('Escribe el nombre y el apellido.')
+        if not password:
+            raise ReglaNegocioError('Define una contraseña inicial para la cuenta.')
+        email = (email or '').strip().lower()
+        try:
+            validate_email(email)
+        except ValidationError:
+            raise ReglaNegocioError('Escribe un correo válido.')
+        if Usuario.objects.filter(email__iexact=email).exists():
             raise ReglaNegocioError("El correo electrónico ya está registrado.")
-        if rol not in (Usuario.Rol.DECANA, Usuario.Rol.COORDINADOR, Usuario.Rol.DOCENTE_PLANTA):
-            raise ReglaNegocioError("Rol inválido.")
-        # R2-03: unicidad de DECANA y COORDINADORA también al crear
-        if rol in (Usuario.Rol.DECANA, Usuario.Rol.COORDINADOR):
-            if Usuario.objects.filter(rol=rol, is_active=True).exists():
-                raise ReglaNegocioError(f"Ya existe un(a) {rol} activo(a). Solo puede haber uno(a).")
+        UsuarioService.validar_configuracion_usuario(Usuario(), rol, actor=actor)
 
         username = email.split('@')[0]
         # Handle duplicates in username just in case
@@ -334,9 +395,8 @@ class UsuarioService:
             username = f"{base_username}{counter}"
             counter += 1
 
-        # M8: si la crea la Decana queda habilitada (recibirá una invitación);
-        # el registro público (sin actor) espera a que la Decana la habilite.
-        esta_habilitado = actor is not None or rol in ('COORDINADOR', 'DECANA')
+        # La Decana entrega personalmente las credenciales de la nueva cuenta.
+        esta_habilitado = True
 
         user = Usuario(
             first_name=nombre,
@@ -347,15 +407,18 @@ class UsuarioService:
             programa_academico_id=programa_id,
             esta_habilitado=esta_habilitado
         )
-        user.set_unusable_password()
+        try:
+            validate_password(password, user)
+        except ValidationError as exc:
+            raise ReglaNegocioError(' '.join(exc.messages))
+        user.set_password(password)
+        UsuarioService.sincronizar_privilegios(user)
         user.save()
         UsuarioService._auditar_gestion(
             actor, 'CREO_USUARIO', user, request,
-            extra=f"rol={rol}" if actor else 'Registro público',
+            extra=f"rol={rol}",
         )
         bump_stats()
-        if actor is not None:
-            UsuarioService.enviar_invitacion(user, request)
         return user
 
     @staticmethod
@@ -370,8 +433,7 @@ class UsuarioService:
     @staticmethod
     def deshabilitar_usuario(usuario_id, actor=None, request=None):
         user = Usuario.objects.get(pk=usuario_id)
-        if user.rol == 'DECANA':
-            raise ReglaNegocioError("No se puede deshabilitar a una DECANA.")
+        UsuarioService.validar_configuracion_usuario(user, user.rol, user.is_active, False, actor)
         user.esta_habilitado = False
         user.save(update_fields=['esta_habilitado'])
         UsuarioService._auditar_gestion(actor, 'DESHABILITO_USUARIO', user, request)
@@ -383,8 +445,7 @@ class UsuarioService:
         if str(usuario_id) == str(current_user_id):
             raise ReglaNegocioError("No puedes eliminarte a ti mismo.")
         user = Usuario.objects.get(pk=usuario_id)
-        if user.rol == 'DECANA':
-            raise ReglaNegocioError("No se puede eliminar a una DECANA.")
+        UsuarioService.validar_configuracion_usuario(user, user.rol, False, user.esta_habilitado, actor)
         user.is_active = False
         user.save(update_fields=['is_active'])
         UsuarioService._auditar_gestion(actor, 'ELIMINO_USUARIO', user, request)
@@ -400,29 +461,14 @@ class UsuarioService:
 
         nuevo_rol = rol or user.rol
 
-        # R2-03: nadie cambia su propio rol (evita auto-democión de la DECANA)
         if current_user_id is not None and str(usuario_id) == str(current_user_id) and nuevo_rol != user.rol:
-            raise ReglaNegocioError("No puedes cambiar tu propio rol.")
-
-        # R2-03: unicidad de DECANA y COORDINADORA (una sola de cada una en la facultad)
-        if nuevo_rol in ('DECANA', 'COORDINADOR') and user.rol != nuevo_rol:
-            if Usuario.objects.filter(rol=nuevo_rol, is_active=True).exclude(pk=user.pk).exists():
-                raise ReglaNegocioError(f"Ya existe un(a) {nuevo_rol} activo(a). Solo puede haber uno(a).")
-        if user.rol in ('DECANA', 'COORDINADOR') and nuevo_rol != user.rol:
-            if not Usuario.objects.filter(rol=user.rol, is_active=True).exclude(pk=user.pk).exists():
-                raise ReglaNegocioError(f"No se puede degradar al único {user.rol} activo.")
-        if rol and rol not in (Usuario.Rol.DECANA, Usuario.Rol.COORDINADOR, Usuario.Rol.DOCENTE_PLANTA):
-            raise ReglaNegocioError("Rol inválido.")
+            raise ReglaNegocioError('No puedes cambiar tu propio rol.')
+        UsuarioService.validar_configuracion_usuario(
+            user, nuevo_rol, user.is_active, user.esta_habilitado, actor)
 
         if rol:
             user.rol = rol
-            # R2-03: sincronizar flags Django con el rol (evita superusuario sigiloso)
-            if rol == 'DECANA':
-                user.is_staff = True
-                user.is_superuser = True
-            else:
-                user.is_staff = False
-                user.is_superuser = False
+            UsuarioService.sincronizar_privilegios(user)
 
         if programa_id:
             user.programa_academico_id = programa_id

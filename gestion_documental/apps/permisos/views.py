@@ -32,11 +32,8 @@ def gestionar_accesos_view(request, doc_id):
     # Verificar permisos de acceso a esta pantalla
     # Regla facultad: autor, COORDINADOR (única de facultad) o DECANA.
     user = request.user
-    es_autor = (user == documento.autor)
-    es_coordinador = (user.rol == 'COORDINADOR')
-    es_decana = (user.rol == 'DECANA')
 
-    if not (es_autor or es_coordinador or es_decana):
+    if not PermisoService.puede_modificar(user, documento):
         from core.services.audit_service import AuditService
         AuditService.log(usuario=user, accion='ACCESO_DENEGADO', documento=documento, request=request,
                          detalle='Intento de gestionar accesos sin permiso')

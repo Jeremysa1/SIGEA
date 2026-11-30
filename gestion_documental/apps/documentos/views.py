@@ -81,28 +81,41 @@ def dashboard_view(request):
             'tiempos': MetricasService.tiempos_revision(),
             'pulso': MetricasService.pulso_30_dias(),
             'notificaciones': NotificacionService.listar_notificaciones(user)[:5],
+            'banner_estados': huella['estados'],
+            'banner_ambito': 'Facultad' if user.rol == 'DECANA' else 'Coordinación',
+            'banner_progreso': True,
         })
         if user.rol == 'DECANA':
             context.update({
-                'banner_titular': 'Así va la acreditación de la facultad',
+                'banner_titular': 'Avance de evidencias',
                 'banner_cifra': f"{huella['total_aprobados']} / {huella['total_meta']}",
-                'banner_detalle': f"evidencias aprobadas · {huella['gradacion'].porcentaje} % de la meta",
-                'banner_nota': format_html(
+                'banner_detalle': 'aprobadas con factor CNA · meta de la facultad',
+                'banner_nota': (format_html(
                     'El factor más lejos de su meta es <strong>{} · {}</strong> ({} de {}).',
                     huella['mas_lejano'].codigo, huella['mas_lejano'].nombre,
                     huella['mas_lejano'].aprobados, huella['mas_lejano'].meta,
-                ),
+                ) if huella['total_aprobados'] else
+                    'El avance comienza con la primera evidencia. Sube un documento y asígnalo a su factor CNA.'
+                    if not huella['estados']['total'] else
+                    'Hay evidencias aprobadas sin factor CNA. Asígnales uno para que cuenten en la meta.'
+                    if huella['estados']['aprobadas'] else
+                    'Las primeras evidencias están en revisión. Revisa lo pendiente para comenzar a avanzar.'
+                    if huella['estados']['pendientes'] else
+                    'Las primeras evidencias necesitan correcciones antes de contar para la meta.'),
                 'banner_acciones': [
+                    {'url': reverse('documentos:aprobar') if cola else reverse('documentos:subir'),
+                     'texto': 'Revisar evidencias' if cola else 'Subir evidencia',
+                     'icono': 'clipboard-check' if cola else 'upload', 'clase': 'sg-btn--primario'},
                     {'url': reverse('documentos:factores_cna'), 'texto': 'Ver la matriz CNA',
-                     'icono': 'grid-3x3', 'clase': 'sg-btn--primario'},
+                     'icono': 'grid-3x3', 'clase': ''},
                 ],
             })
         else:
             mas_antigua = cola[0] if cola else None
             context.update({
-                'banner_titular': 'Tu cola de revisión' if mas_antigua else 'Tu cola está al día',
-                'banner_cifra': str(len(cola)),
-                'banner_detalle': 'evidencia por revisar' if len(cola) == 1 else 'evidencias por revisar',
+                'banner_titular': 'Tu cola de revisión' if mas_antigua else 'Todo al día en revisión',
+                'banner_cifra': f"{huella['total_aprobados']} / {huella['total_meta']}",
+                'banner_detalle': 'aprobadas con factor CNA · meta de la facultad',
                 'banner_nota': (
                     format_html('La más antigua, <strong>{}</strong>, lleva {} {} esperando. '
                                 'La facultad va en {} de {} evidencias aprobadas.',
@@ -110,13 +123,14 @@ def dashboard_view(request):
                                 'día' if mas_antigua.dias_esperando == 1 else 'días',
                                 huella['total_aprobados'], huella['total_meta'])
                     if mas_antigua else
-                    format_html('La facultad va en {} de {} evidencias aprobadas.',
-                                huella['total_aprobados'], huella['total_meta'])
+                    'No hay evidencias pendientes. Cuando llegue una nueva, podrás revisarla desde aquí.'
                 ),
                 'banner_acciones': (
                     [{'url': reverse('documentos:detalle', args=[mas_antigua.id]),
                       'texto': 'Revisar la más antigua', 'icono': 'clipboard-check',
-                      'clase': 'sg-btn--primario'}] if mas_antigua else []
+                      'clase': 'sg-btn--primario'}] if mas_antigua else
+                    [{'url': reverse('documentos:busqueda'), 'texto': 'Consultar evidencias',
+                      'icono': 'search', 'clase': 'sg-btn--primario'}]
                 ),
             })
         if huella['pendientes_envejecidos']:
@@ -131,21 +145,22 @@ def dashboard_view(request):
         context.update(DocumentoService.stats_docente(user))
         context.update({
             'personal': personal,
-            'banner_titular': 'Tus evidencias del último año' if t['total'] else 'Aún no has subido evidencias',
-            'banner_nota': (
-                format_html('<strong>{}</strong> {}, <strong>{}</strong> en revisión y '
-                            '<strong>{}</strong> {}.',
-                            t['aprobadas'], 'aprobada' if t['aprobadas'] == 1 else 'aprobadas',
-                            t['pendientes'], t['rechazadas'],
-                            'rechazada' if t['rechazadas'] == 1 else 'rechazadas')
-                if t['total'] else 'Sube tu primera evidencia y elige el factor CNA al que aporta.'
-            ),
+            'banner_ambito': 'Docente',
+            'banner_estados': t,
+            'banner_titular': 'Tus evidencias del último año' if t['total'] else 'Tu espacio de evidencias',
+            'banner_nota': ('Tienes evidencias por corregir. Consulta el motivo y envía una nueva versión.'
+                            if t['rechazadas'] else
+                            'Consulta el estado de tus documentos y continúa con tu próxima evidencia.'
+                            if t['total'] else
+                            'Reúne tus documentos y acompaña el proceso de acreditación de tu programa.'),
             'banner_cifra': str(t['total']),
-            'banner_detalle': 'evidencia subida' if t['total'] == 1 else 'evidencias subidas',
+            'banner_detalle': 'evidencias subidas · últimos 12 meses',
             'banner_acciones': [
-                {'url': reverse('documentos:subir'), 'texto': 'Subir evidencia',
-                 'icono': 'upload', 'clase': 'sg-btn--primario'},
-            ],
+                {'url': reverse('documentos:dashboard') + '#rechazos-titulo' if t['rechazadas'] else reverse('documentos:subir'),
+                 'texto': 'Ver correcciones' if t['rechazadas'] else 'Subir evidencia',
+                 'icono': 'pencil' if t['rechazadas'] else 'upload', 'clase': 'sg-btn--primario'},
+            ] if t['total'] else [],
+            'sin_evidencias': not Documento.objects.filter(autor=user).exists(),
             'rechazadas_recientes': Documento.objects.filter(autor=user, estado='RECHAZADO')
             .order_by('-fecha_modificacion')[:3],
         })
@@ -274,7 +289,7 @@ def aprobar_documentos_view(request):
         
     hace_3_dias = timezone.now() - timedelta(days=3)
     # H-13: rango del día (index-friendly) en vez de __date.
-    _ahora = timezone.now()
+    _ahora = timezone.localtime()
     inicio_hoy = _ahora.replace(hour=0, minute=0, second=0, microsecond=0)
     fin_hoy = inicio_hoy + timedelta(days=1)
     
@@ -308,7 +323,7 @@ def aprobar_documentos_view(request):
     if urgente == '1':
         queryset = queryset.filter(estado='PENDIENTE', fecha_modificacion__lt=hace_3_dias)
 
-    queryset = queryset.order_by('-fecha_modificacion')
+    queryset = queryset.order_by('fecha_modificacion', 'pk')
     
     paginator = Paginator(queryset, 15)
     page_number = request.GET.get('page', 1)
@@ -358,40 +373,29 @@ def subir_documento(request):
 @login_required
 def editar_documento(request, documento_id):
     """Vista para editar metadatos de un documento existente."""
-    from .models import Documento
-    from core.services.audit_service import AuditService
-    
+    from apps.permisos.services import PermisoService
+    from django.core.exceptions import ValidationError
     documento = get_object_or_404(Documento, id=documento_id)
     
     # Solo el autor o decana/coordinador pueden editar
-    if request.user != documento.autor and request.user.rol not in ['DECANA', 'COORDINADOR']:
+    if not PermisoService.puede_modificar(request.user, documento):
         messages.error(request, 'No tienes permiso para editar esta evidencia.')
         return redirect('documentos:detalle', documento_id=documento.id)
 
     if request.method == 'POST':
         form = DocumentoEditForm(request.POST, instance=documento, usuario=request.user)
         if form.is_valid():
-            documento = form.save(commit=False)
-            # M7: si un docente cambia los datos de una evidencia aprobada, vuelve a revisión
-            # (las directivas conservan el estado, igual que con las versiones).
-            volvio_a_revision = (request.user.rol not in ('DECANA', 'COORDINADOR')
-                                 and documento.estado == Documento.Estado.APROBADO and form.has_changed())
-            if volvio_a_revision:
-                documento.estado = Documento.Estado.PENDIENTE
-            documento.save()
-            
-            # Registrar en auditoría
-            AuditService.log(
-                usuario=request.user,
-                accion='EDITO_METADATOS',
-                documento=documento,
-                request=request,
-                detalle='Se actualizaron los metadatos del documento.'
-            )
-            
-            messages.success(request, f'Guardaste los cambios de «{documento.titulo}».'
-                             + (' Volvió a revisión porque estaba aprobada.' if volvio_a_revision else ''))
-            return redirect('documentos:detalle', documento_id=documento.id)
+            try:
+                documento, volvio_a_revision = DocumentoService.actualizar_metadatos(
+                    documento_id, request.user, form.cleaned_data, request=request)
+            except (ReglaNegocioError, ValidationError) as error:
+                form.add_error(None, ' '.join(error.messages) if isinstance(error, ValidationError) else str(error))
+            except PermissionError as error:
+                form.add_error(None, str(error))
+            else:
+                messages.success(request, f'Guardaste los cambios de «{documento.titulo}».'
+                                 + (' Volvió a revisión porque estaba aprobada.' if volvio_a_revision else ''))
+                return redirect('documentos:detalle', documento_id=documento.id)
     else:
         form = DocumentoEditForm(instance=documento, usuario=request.user)
 
@@ -690,19 +694,7 @@ def buscar_documentos_ajax(request):
     if not query:
         return JsonResponse({'results': []})
 
-    # Filtrar documentos visibles para el usuario usando la misma lógica de visibilidad
-    # Regla facultad: DECANA y COORDINADOR son únicos de facultad -> ven todo.
-    if request.user.rol == 'DECANA':
-        queryset = Documento.objects.all()
-    elif request.user.rol == 'COORDINADOR':
-        queryset = Documento.objects.all()
-    else:
-        queryset = Documento.objects.filter(
-            Q(autor=request.user) |
-            Q(visibilidad='INSTITUCIONAL') |
-            Q(visibilidad='PROGRAMA', programa=request.user.programa_academico) |
-            Q(permisos__usuario=request.user, permisos__puede_ver=True)
-        ).distinct()
+    queryset = DocumentoService.documentos_visibles(request.user)
 
     results = queryset.filter(titulo__icontains=query)[:5]
     

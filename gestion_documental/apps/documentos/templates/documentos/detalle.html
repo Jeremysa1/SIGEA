@@ -54,7 +54,7 @@
       {% if solicitud_pendiente %}
         <span class="sg-estado sg-estado--pendiente">{% icono "clock" "sg-icono--sm" %}<span>Ya enviaste una solicitud; está en espera</span></span>
       {% else %}
-      <form method="post" action="{% url 'permisos:solicitar_acceso' documento.id %}" class="sg-form"
+      <form method="post" action="{% url 'permisos:solicitar_acceso' documento.id %}" class="sg-form">
         {% csrf_token %}
         <div class="sg-campo"><label for="motivo">¿Para qué la necesitas?</label>
           <textarea id="motivo" name="motivo" required rows="3" placeholder="Ej.: preparar el informe de autoevaluación del factor"></textarea></div>
