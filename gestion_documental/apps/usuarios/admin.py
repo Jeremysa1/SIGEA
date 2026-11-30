@@ -62,6 +62,8 @@ class UsuarioAdmin(AdminSimpleSubmitMixin, UserAdmin, ModelAdmin):
         return FormularioUsuario
 
     def save_model(self, request, obj, form, change):
+        if not change:
+            obj.debe_cambiar_contrasena = True
         # Los flags se derivan del rol, igual que en la gestión del sistema.
         UsuarioService.sincronizar_privilegios(obj)
         super().save_model(request, obj, form, change)

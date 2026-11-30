@@ -3,16 +3,20 @@
 {% block title %}Nueva contraseña{% endblock %}
 {% block caja %}
 <header>
-  <h1>Crea tu nueva contraseña</h1>
-  <p>Usa al menos 8 caracteres, una mayúscula y un símbolo (!@#$%^&amp;*).</p>
+  <h1>{% if primer_ingreso %}Cambia tu contraseña inicial{% else %}Crea tu nueva contraseña{% endif %}</h1>
+  {% if primer_ingreso %}<p>Antes de entrar a SIGEA, reemplaza la contraseña que te entregó la facultad por una que solo tú conozcas.</p>{% endif %}
+  <p id="clave-ayuda">Usa al menos 8 caracteres, una mayúscula y un símbolo (!@#$%^&amp;*).{% if primer_ingreso %} Debe ser distinta de la inicial.{% endif %}</p>
 </header>
-{% if error %}<div class="sg-aviso sg-aviso--error" role="alert">{% icono "circle-alert" %}<span>{{ error }}</span></div>{% endif %}
-<form method="post" class="sg-form">
+{% if error %}<div id="clave-error" class="sg-aviso sg-aviso--error" role="alert" tabindex="-1" autofocus>{% icono "circle-alert" %}<span>{{ error }}</span></div>{% endif %}
+<form method="post" action="{% if primer_ingreso %}{% url 'auth:cambiar_contrasena_inicial' %}{% else %}{% url 'auth:nueva_contrasena' %}{% endif %}" class="sg-form">
   {% csrf_token %}
   <div class="sg-campo"><label for="nueva">Nueva contraseña</label>
-    <div class="sg-campo-clave"><input id="nueva" name="nueva_contrasena" type="password" autocomplete="new-password" minlength="8" required>
+    <div class="sg-campo-clave"><input id="nueva" name="nueva_contrasena" type="password" autocomplete="new-password" minlength="8" aria-describedby="clave-ayuda{% if error %} clave-error{% endif %}"{% if error %} aria-invalid="true"{% endif %} required>
       <button type="button" data-alternar-clave aria-controls="nueva" aria-pressed="false" aria-label="Mostrar contraseña">{% icono "eye-off" "sg-clave__oculta" %}{% icono "eye" "sg-clave__visible" %}</button></div></div>
   <div class="sg-campo"><label for="confirmar">Repítela</label><input id="confirmar" name="confirmar_contrasena" type="password" autocomplete="new-password" required></div>
-  <button type="submit" class="sg-btn sg-btn--marca sg-btn--bloque">Guardar contraseña</button>
+  <button type="submit" class="sg-btn sg-btn--marca sg-btn--bloque">{% if primer_ingreso %}Guardar y entrar{% else %}Guardar contraseña{% endif %}</button>
 </form>
+{% if primer_ingreso %}
+<form method="post" action="{% url 'auth:logout' %}" class="sg-acceso__enlaces">{% csrf_token %}<button type="submit" class="sg-btn sg-btn--fantasma">Cerrar sesión</button></form>
+{% endif %}
 {% endblock %}

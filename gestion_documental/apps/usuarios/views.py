@@ -9,6 +9,8 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 
 from .forms import LoginForm, RecuperarContrasenaForm, CambiarContrasenaForm
 from .services import UsuarioService
@@ -25,6 +27,8 @@ from django.core.paginator import Paginator
 def login_view(request):
     """Vista de inicio de sesión por email."""
     if request.user.is_authenticated:
+        if request.user.debe_cambiar_contrasena:
+            return redirect('auth:cambiar_contrasena_inicial')
         return redirect('documentos:dashboard')
 
     error_tipo = None
@@ -39,6 +43,8 @@ def login_view(request):
                     form.cleaned_data['email'],
                     form.cleaned_data['password']
                 )
+                if user.debe_cambiar_contrasena:
+                    return redirect('auth:cambiar_contrasena_inicial')
                 messages.success(request, f'Bienvenido, {user.get_full_name()}')
                 return redirect('documentos:dashboard')
 
@@ -53,6 +59,33 @@ def login_view(request):
         'form': form,
         'error_tipo': error_tipo,
         'error_mensaje': error_mensaje,
+    })
+
+
+@login_required
+@never_cache
+@sensitive_post_parameters('nueva_contrasena', 'confirmar_contrasena')
+def cambiar_contrasena_inicial_view(request):
+    from django.contrib.auth import update_session_auth_hash
+
+    if not request.user.debe_cambiar_contrasena:
+        return redirect('documentos:dashboard')
+    error = None
+    if request.method == 'POST':
+        nueva = request.POST.get('nueva_contrasena', '')
+        if nueva != request.POST.get('confirmar_contrasena', ''):
+            error = 'Las contraseñas no coinciden.'
+        else:
+            try:
+                user = UsuarioService.cambiar_contrasena_inicial(request.user, nueva, request)
+            except ReglaNegocioError as exc:
+                error = str(exc)
+            else:
+                update_session_auth_hash(request, user)
+                messages.success(request, 'Tu contraseña fue actualizada. Ya puedes usar SIGEA.')
+                return redirect('documentos:dashboard')
+    return render(request, 'usuarios/cambiar_contrasena.html', {
+        'primer_ingreso': True, 'error': error,
     })
 
 
@@ -336,7 +369,8 @@ def invitacion_view(request, uidb64, token):
                 error = ' '.join(e.messages)
             else:
                 user.set_password(nueva)  # cambia el hash: el enlace deja de valer
-                user.save(update_fields=['password'])
+                user.debe_cambiar_contrasena = False
+                user.save(update_fields=['password', 'debe_cambiar_contrasena'])
                 from core.services.audit_service import AuditService
                 AuditService.log(usuario=user, accion='ACTUALIZO_USUARIO', request=request,
                                  detalle='Contraseña creada desde la invitación')

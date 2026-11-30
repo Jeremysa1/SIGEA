@@ -114,6 +114,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     # A2: expulsa cuentas deshabilitadas/inactivas (necesita auth y messages)
     'core.middleware.CuentaHabilitadaMiddleware',
+    'core.middleware.ContrasenaInicialMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # Content-Security-Policy (Django 6): solo scripts propios; /admin/ queda fuera
     'core.middleware.CSPSinAdminMiddleware',
@@ -357,7 +358,7 @@ UNFOLD = {
             "900": "oklch(21% .034 264.665)",
             "950": "oklch(13% .028 261.692)",
         },
-        # Escala de marca SIGEA: el 800 es exactamente #142a59 (spec 002, research R10)
+        # Escala de marca SIGEA: el 800 es exactamente #142a59 (ver documentacion/guia_diseno.md)
         "primary": {
             "50": "oklch(97% .012 262)",
             "100": "oklch(93.5% .028 262)",

@@ -50,10 +50,14 @@ class Usuario(AbstractUser):
         verbose_name='Programa Académico'
     )
 
-    # Habilitación (Docentes se crean inhabilitados hasta que la Decana los active)
+    # La Decana habilita la cuenta al crearla y entrega una contraseña inicial.
     esta_habilitado = models.BooleanField(
         default=False,
         verbose_name='Está habilitado'
+    )
+
+    debe_cambiar_contrasena = models.BooleanField(
+        default=False, verbose_name='Debe cambiar la contraseña inicial'
     )
 
     # Seguridad: bloqueo por intentos fallidos

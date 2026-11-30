@@ -1,4 +1,4 @@
-"""Spec 004: cierre de los riesgos medios (M2–M9) y bajos de la auditoría."""
+"""Regresión de los riesgos medios (M2–M9) y bajos de la auditoría."""
 import io
 import re
 import zipfile
@@ -115,12 +115,13 @@ class InvitacionTest(TestCase):
         self.assertRedirects(resp, '/usuarios/gestion/', fetch_redirect_response=False)
         nuevo = Usuario.objects.get(email='ana@test.co')
         self.assertTrue(nuevo.esta_habilitado)
+        self.assertTrue(nuevo.debe_cambiar_contrasena)
         self.assertTrue(nuevo.check_password('Evidencia-CNA-2026!'))
         self.assertNotEqual(nuevo.password, 'Evidencia-CNA-2026!')
         self.assertEqual(len(mail.outbox), 0)
         self.client.logout()
         resp = self.client.post('/login/', {'email': nuevo.email, 'password': 'Evidencia-CNA-2026!'})
-        self.assertRedirects(resp, '/documentos/dashboard/', fetch_redirect_response=False)
+        self.assertRedirects(resp, '/login/primer-ingreso/', fetch_redirect_response=False)
 
     def test_contrasena_invalida_no_crea_cuenta(self):
         for clave in ('', '123', 'evidencia-sin-mayuscula!'):

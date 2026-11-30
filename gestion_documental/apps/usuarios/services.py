@@ -261,15 +261,19 @@ class UsuarioService:
         if not UsuarioService._autorizacion_vigente(user, autorizacion):
             return {'exito': False, 'error': 'La autorización expiró o ya fue utilizada. Pide un código nuevo.'}
 
+        if user.debe_cambiar_contrasena and user.check_password(nueva_contrasena):
+            return {'exito': False, 'error': 'Elige una contraseña distinta de la inicial.'}
+
         # Cambiar contraseña
         user.set_password(nueva_contrasena)
+        user.debe_cambiar_contrasena = False
 
         # Limpiar tokens
         user.token_recuperacion = None
         user.token_expiracion = None
         user.token_intentos = 0
         user.save(update_fields=[
-            'password', 'token_recuperacion', 'token_expiracion', 'token_intentos'
+            'password', 'debe_cambiar_contrasena', 'token_recuperacion', 'token_expiracion', 'token_intentos'
         ])
 
         return {'exito': True, 'error': None}
@@ -405,7 +409,8 @@ class UsuarioService:
             username=username,
             rol=rol,
             programa_academico_id=programa_id,
-            esta_habilitado=esta_habilitado
+            esta_habilitado=esta_habilitado,
+            debe_cambiar_contrasena=True,
         )
         try:
             validate_password(password, user)
@@ -419,6 +424,37 @@ class UsuarioService:
             extra=f"rol={rol}",
         )
         bump_stats()
+        return user
+
+    @staticmethod
+    @transaction.atomic
+    def cambiar_contrasena_inicial(usuario, nueva_contrasena, request=None):
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError
+        from core.services.audit_service import AuditService
+
+        if not usuario.is_authenticated:
+            raise ReglaNegocioError('Inicia sesión para cambiar tu contraseña.')
+        user = Usuario.objects.select_for_update().get(pk=usuario.pk)
+        if not user.is_active or not user.esta_habilitado:
+            raise ReglaNegocioError('Tu cuenta no tiene acceso.')
+        if not user.debe_cambiar_contrasena:
+            raise ReglaNegocioError('La contraseña inicial ya fue cambiada.')
+        if user.check_password(nueva_contrasena):
+            raise ReglaNegocioError('Elige una contraseña distinta de la inicial.')
+        try:
+            validate_password(nueva_contrasena, user)
+        except ValidationError as exc:
+            raise ReglaNegocioError(' '.join(exc.messages))
+        user.set_password(nueva_contrasena)
+        user.debe_cambiar_contrasena = False
+        user.token_recuperacion = None
+        user.token_expiracion = None
+        user.token_intentos = 0
+        user.save(update_fields=['password', 'debe_cambiar_contrasena',
+                                 'token_recuperacion', 'token_expiracion', 'token_intentos'])
+        AuditService.log(usuario=user, accion='ACTUALIZO_USUARIO', request=request,
+                         detalle='Contraseña inicial cambiada por su titular')
         return user
 
     @staticmethod
