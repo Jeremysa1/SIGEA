@@ -14,7 +14,7 @@ Centraliza, organiza y protege las evidencias de cada factor CNA en un solo luga
 ![Django](https://img.shields.io/badge/Django-6.1-0C4B33?logo=django&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
-![Pruebas](https://img.shields.io/badge/pruebas-156%20OK-2f7a5f)
+![Pruebas](https://img.shields.io/badge/pruebas-179%20OK-2f7a5f)
 ![WCAG](https://img.shields.io/badge/accesibilidad-WCAG%202.1%20AA-142a59)
 ![Seguridad](https://img.shields.io/badge/seguridad-Zero--Trust-142a59)
 
@@ -247,7 +247,7 @@ Las cuentas se crean desde **Usuarios → Agregar usuario**, exclusivamente por 
 ./venv/Scripts/python.exe manage.py test tests
 ```
 
-Son 156 pruebas: permisos, aprobación, votación Zero-Trust, versionado, auditoría, autenticación, riesgos de la auditoría, paneles por rol y reglas del sistema de diseño (sin estilos en línea, sin colores fuera de los tokens, sin textos menores de 12 px). Incluyen regresiones de recuperación de contraseña, permisos de descarga, reclasificación sensible, formularios con CSRF y reglas compartidas entre servicios y admin. GitHub Actions ejecuta la suite con PostgreSQL en cada push y pull request.
+Son 179 pruebas: permisos, aprobación, votación Zero-Trust, versionado, auditoría, autenticación, riesgos de la auditoría, paneles por rol y reglas del sistema de diseño (sin estilos en línea, sin colores fuera de los tokens, sin textos menores de 12 px). Incluyen regresiones de recuperación de contraseña, permisos de descarga, reclasificación sensible, formularios con CSRF y reglas compartidas entre servicios y admin. Las 23 pruebas adversarias de seguridad incluyen códigos de recuperación malformados y aislamiento del detalle entre programas. GitHub Actions ejecuta la suite con PostgreSQL en cada push y pull request.
 
 </details>
 

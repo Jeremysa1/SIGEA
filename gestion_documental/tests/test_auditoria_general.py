@@ -64,7 +64,7 @@ class DescargaRestringidaTest(MediaTestCase):
                     self.actual = None
 
         doc = crear_documento(crear_usuario())
-        visitante = crear_usuario()
+        visitante = crear_usuario(programa=doc.programa)
         cliente = Client(enforce_csrf_checks=True)
         cliente.force_login(visitante)
         parser = Formularios()

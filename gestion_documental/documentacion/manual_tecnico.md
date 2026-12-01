@@ -204,7 +204,7 @@ El archivo `datos_iniciales.json` incluye:
 
 ## 11. Revisión del 27 de noviembre de 2026
 
-La suite suma 156 pruebas. Documentos, versiones, solicitudes, votos y permisos son de consulta en el admin; las operaciones de negocio se realizan mediante servicios con validación de permisos. Las búsquedas comparten la selección de documentos visibles. Lectura y descarga se autorizan por separado.
+La suite suma 179 pruebas. Documentos, versiones, solicitudes, votos y permisos son de consulta en el admin; las operaciones de negocio se realizan mediante servicios con validación de permisos. Las búsquedas comparten la selección de documentos visibles. Lectura y descarga se autorizan por separado.
 
 La migración usuarios.0008_email_unico impide correos duplicados sin distinguir mayúsculas y exige resolver los duplicados existentes antes de aplicarla. Los resultados y límites de la revisión están en [el informe general](../informes/revision-vigente.md).
 
@@ -257,3 +257,14 @@ Para el puntaje SUS usar únicamente los diez ítems de la escala: en los impare
 Configurar DB_NAME, DB_HOST, DB_PORT, DB_USER y DB_PASSWORD en .env. El rol de ejecución debe tener los permisos de lectura y escritura necesarios sobre tablas y secuencias, sin ser superusuario ni poder crear bases, roles o tablas. Los objetos e índices se crean mediante migraciones con una cuenta administrativa.
 
 Si están definidos DB_ADMIN_USER y DB_ADMIN_PASSWORD, settings.py los utiliza para migrate, test, makemigrations, sqlmigrate y showmigrations. El resto de comandos y el servidor usan DB_USER y DB_PASSWORD. La cuenta administrativa de pruebas debe poder crear la base temporal. Al crear tablas nuevas, verificar que el rol de ejecución reciba los permisos necesarios mediante concesiones y privilegios por defecto del propietario de los objetos. Las claves reales no se incluyen en la documentación ni en Git.
+
+
+### Regresiones adversarias de seguridad
+
+Las pruebas de seguridad están en tests/test_ciberseguridad.py y se ejecutan automáticamente con la suite general. También pueden ejecutarse por separado en la base temporal de Django:
+
+```powershell
+python manage.py test tests.test_ciberseguridad --noinput
+```
+
+Son 23 pruebas, incluidas las regresiones CS-01 y CS-02 del [informe vigente](../informes/revision-vigente.md). La recuperación solo acepta seis dígitos ASCII y devuelve errores uniformes; las entradas inválidas consumen intentos cuando hay un código vigente. El detalle bloqueado usa la misma selección de evidencias descubribles que la búsqueda y devuelve 404 para documentos de otro programa sin permiso. Se conservan el acceso legítimo y las solicitudes sobre evidencias del mismo programa o institucionales.

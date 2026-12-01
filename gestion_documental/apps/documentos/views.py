@@ -411,10 +411,11 @@ def detalle_documento(request, documento_id):
             messages.error(request, 'La evidencia no existe.')
             return redirect('documentos:mis_documentos')
     except PermissionError:
-        # Si no tiene acceso, mostramos una versión bloqueada del detalle
-        from .models import Documento
+        # Solo las evidencias descubribles pueden mostrar el detalle bloqueado.
         from ..permisos.models import SolicitudAcceso
-        doc = get_object_or_404(Documento, pk=documento_id)
+        doc = get_object_or_404(
+            DocumentoService.documentos_visibles(request.user), pk=documento_id
+        )
         _auditar_denegado(request, doc, 'Intento de ver el detalle sin permiso')
 
         solicitud_pendiente = SolicitudAcceso.objects.filter(

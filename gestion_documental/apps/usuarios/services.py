@@ -199,6 +199,8 @@ class UsuarioService:
         # cuántos intentos le quedan a una cuenta real).
         invalido = {'valido': False, 'error': 'El código no es válido o ya expiró. Pide uno nuevo si lo necesitas.',
                     'intentos_restantes': None}
+        formato_valido = (isinstance(token, str) and len(token) == 6
+                          and token.isascii() and token.isdecimal())
         try:
             user = Usuario.objects.select_for_update().get(email__iexact=email)
         except Usuario.DoesNotExist:
@@ -208,7 +210,7 @@ class UsuarioService:
             return invalido
         if user.token_intentos >= 3:
             return invalido
-        if not secrets.compare_digest(str(token), str(user.token_recuperacion or '')):
+        if not formato_valido or not secrets.compare_digest(token, str(user.token_recuperacion or '')):
             user.token_intentos += 1
             user.save(update_fields=['token_intentos'])
             return invalido

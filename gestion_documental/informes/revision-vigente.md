@@ -1,12 +1,75 @@
 # Revisión vigente de SIGEA
 
-Actualizada el 30 de noviembre de 2026. Consolida las revisiones de septiembre y noviembre y las correcciones de arquitectura, paneles y cuentas institucionales.
+Actualizada el 1 de diciembre de 2026. Consolida las revisiones de septiembre y noviembre y las correcciones de arquitectura, paneles y cuentas institucionales.
 
 ## Alcance y resultado
 
-La suite vigente contiene 156 pruebas automatizadas con PostgreSQL 18 y Python 3.12. Las comprobaciones cubren los escenarios implementados; no equivalen a una certificación de seguridad, accesibilidad o capacidad de producción. Las versiones de las dependencias se conservan fijadas en requirements.lock.
+La suite vigente contiene 179 pruebas automatizadas con PostgreSQL 18 y Python 3.12. Las comprobaciones cubren los escenarios implementados; no equivalen a una certificación de seguridad, accesibilidad o capacidad de producción. Las versiones de las dependencias se conservan fijadas en requirements.lock.
 
 SIGEA mantiene su arquitectura de monolito modular Django y su stack. El trabajo de producción permanece pendiente; esta limpieza no añade infraestructura ni cambia las reglas del producto.
+
+## Auditoría de ciberseguridad del 30 de noviembre de 2026
+
+**Base examinada:** commit f067244. **Estado actual:** CS-01 y CS-02 corregidos el 1 de diciembre. La evidencia que sigue describe el estado vulnerable del 30 de noviembre, antes de aplicar las correcciones. Se ejecutaron pruebas con el cliente HTTP de Django, base temporal, archivos temporales y correo en memoria. No se atacó un servidor público ni se cambiaron usuarios, claves o documentos de la base de desarrollo.
+
+### Hallazgos reproducidos en la auditoría original
+
+| ID | Gravedad estimada | Resultado comprobado | Alcance |
+|---|---|---|---|
+| CS-01 | Media | Un código de recuperación no ASCII produce HTTP 500 para una cuenta existente con código vigente y HTTP 200 para un correo inexistente. | Permite comprobar si un correo pertenece a una cuenta, sin autenticarse. No se consiguió restablecer la contraseña ni tomar la cuenta. |
+| CS-02 | Baja | Un docente de otro programa no encuentra una evidencia PROGRAMA en la búsqueda, pero accediendo a su ID obtiene HTTP 200 con el título y las marcas de estado y sensible. | Exposición de metadatos; la descarga y la vista previa permanecen bloqueadas. La prioridad depende de si los títulos deben ser descubribles globalmente: la búsqueda actual sí los restringe por programa. |
+
+**CS-01 — recuperación, estado original:** [validar_token](../apps/usuarios/services.py#L193) comparaba directamente el texto recibido mediante secrets.compare_digest sin validar que tuviera seis dígitos ASCII. La comparación de cadenas no ASCII lanzaba TypeError antes de devolver el error genérico. La cuenta inexistente retornaba antes de esa comparación, creando la diferencia observable. Se comprobó con DEBUG=False y sin usar un código real enviado a una persona.
+
+**Corrección aplicada a CS-01:** el servicio exige exactamente seis dígitos ASCII antes de invocar compare_digest. Las entradas malformadas devuelven el mismo mensaje y HTTP 200 para cuentas existentes e inexistentes; si existe un código vigente, consumen un intento y conservan el máximo de tres. Se verifican letras, caracteres Unicode, dígitos árabes y de ancho completo, espacios, saltos de línea y longitudes incorrectas. Los códigos ASCII válidos con cero inicial siguen funcionando. [OWASP recomienda respuestas consistentes en recuperación de cuentas](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
+
+**CS-02 — detalle por ID, estado original:** la [selección de búsqueda](../apps/documentos/services.py#L169) limitaba las evidencias PROGRAMA según autor, programa o permiso. Sin embargo, [detalle_documento](../apps/documentos/views.py#L406) recuperaba cualquier documento activo tras denegar su lectura y lo entregaba a la plantilla bloqueada. El título aparecía en la página aunque la misma evidencia no fuera descubrible para ese usuario en las búsquedas.
+
+**Corrección aplicada a CS-02:** el detalle bloqueado recupera la evidencia mediante DocumentoService.documentos_visibles, la misma selección que utiliza la búsqueda. Un usuario ajeno al programa y sin permiso recibe HTTP 404 sin título ni metadatos, tanto en evidencias normales como sensibles. Se conserva el detalle bloqueado para evidencias descubribles del mismo programa o institucionales y el acceso autorizado del autor, directivas y lectores con permiso explícito.
+
+La prueba del formulario de solicitud con CSRF utiliza un visitante del mismo programa para comprobar un acceso descubrible válido. Las pruebas adversarias verifican por separado que un usuario de otro programa no reciba ese formulario ni los metadatos.
+
+### Pruebas ejecutadas
+
+La auditoría original ejecutó 17 pruebas adversarias: 15 pasaron y las dos restantes reprodujeron CS-01 y CS-02. La suite funcional previa pasó sus 156 casos, pero no cubría esas condiciones nuevas.
+
+Tras corregir ambos fallos, las 17 pruebas adversarias se integran en [test_ciberseguridad.py](../tests/test_ciberseguridad.py), junto con seis casos adicionales de formatos de código y conservación de los accesos legítimos. Son **23 pruebas de seguridad** que GitHub Actions ejecuta automáticamente dentro de la suite de **179 pruebas**.
+
+```powershell
+python manage.py test tests.test_ciberseguridad --noinput
+python manage.py test tests --noinput
+```
+
+Se usa exclusivamente el runner de Django con base temporal, archivos temporales y correo en memoria. Los casos que reproducían los dos fallos ahora exigen respuestas seguras, sin omitirlos ni marcarlos como fallos esperados.
+
+Verificación final del 1 de diciembre: las 179 pruebas pasaron en 99,485 segundos, incluidas las 23 de seguridad. Django check no detectó incidencias, makemigrations --check --dry-run no detectó cambios pendientes, collectstatic terminó correctamente y pip check no encontró incompatibilidades.
+
+| Superficie | Resultado de la prueba |
+|---|---|
+| Documentos, exportaciones y gestión sin sesión | Acceso bloqueado mediante redirección al inicio de sesión. |
+| Gestión y auditoría con rol docente | HTTP 403. |
+| Edición, borrado y aprobación ajenos | Operaciones bloqueadas y documento sin modificar. |
+| Descarga, vista previa, versiones y /media/ sin permiso | No se entregan archivos. |
+| POST sin CSRF u origen externo | HTTP 403 y estado sin modificar. |
+| Notificación ajena y redirección externa | No se modifica la notificación ni se redirige al dominio externo. |
+| Cadena de inyección SQL en búsqueda | Sin ampliación de resultados ni modificación de datos; no se demostró una inyección. |
+| Carga XSS almacenada en título y notificaciones | HTML escapado; revisión del JavaScript sin inserción de texto no confiable mediante innerHTML. No equivale a ejecutar todos los vectores en navegadores reales. |
+| PDF/Office falsificados, SVG y exceso de tamaño | ValidationError en el validador de archivos. |
+| Lectura frente a descarga | La vista previa autorizada funciona y la descarga sin ese permiso se bloquea. |
+| Sensibles | Un voto no concede acceso; dos sí; revocar retira el acceso. |
+| Recuperación | Tres intentos inválidos bloquean el código y el reenvío inmediato no reinicia el contador; una autorización falsificada no cambia la clave. |
+| Primer ingreso | No se puede omitir el cambio de contraseña mediante rutas directas. |
+| Cookies y cabeceras | Bajo configuración HTTPS simulada: Secure, HttpOnly, SameSite=Lax, nosniff, SAMEORIGIN y CSP sin scripts inline. |
+
+### Dependencias, secretos y configuración
+
+La consulta de pip-audit del 30 de noviembre devolvió **15 dependencias y cero vulnerabilidades conocidas**, sin instalar ni actualizar paquetes. El [resultado vigente](dependencias-auditoria.json) sustituye la consulta anterior. Se revisaron las versiones fijadas sin resolución adicional de dependencias.
+
+No se encontraron claves privadas ni patrones reconocibles de tokens GitHub, OpenAI o AWS en los archivos actualmente versionados. Es una búsqueda por patrones, no una garantía de ausencia de secretos ni una revisión de todo el historial de Git.
+
+manage.py check --deploy con DEBUG=False y correo en memoria, como simulación de configuración, no devolvió incidencias; sigue silenciado W019 por SAMEORIGIN. Esto no verifica TLS, proxy, correo real, red ni un despliegue público. No se añadieron políticas de producción ni se cambió el frontend; las correcciones se limitan al backend y sus pruebas. Se consultó la guía security de Modern Web Guidance para revisar los sumideros DOM, CSP y cookies.
+
+Los pendientes de infraestructura y límites del análisis permanecen en la sección final. No se realizaron pruebas de carga, denegación de servicio sostenida ni análisis antimalware. Esta revisión es una auditoría de código con pruebas HTTP locales, no una certificación de seguridad.
 
 ## Hallazgos funcionales y de autorización corregidos
 
@@ -59,11 +122,11 @@ El cambio mantiene la sesión actual, invalida otras sesiones y limpia los códi
 
 | Comprobación | Evidencia |
 |---|---|
-| Suite automática | 156 pruebas correctas; incluye autorización, recuperación, versiones, exportación, paneles y primer ingreso. |
+| Suite automática | 179 pruebas correctas; incluye autorización, recuperación, versiones, exportación, paneles, primer ingreso y las 23 regresiones adversarias de seguridad. |
 | Django check | Sin incidencias. |
 | Migraciones | Sin cambios de modelos pendientes; 0008_email_unico y 0009_contrasena_inicial aplicadas localmente. |
 | Estáticos y dependencias | collectstatic correcto y pip check sin incompatibilidades. |
-| Dependencias conocidas | La consulta del 27 de noviembre devolvió 15 paquetes sin vulnerabilidades conocidas; [resultado JSON](dependencias-auditoria-2026-11-27.json). No se presenta como una consulta nueva. |
+| Dependencias conocidas | La consulta del 30 de noviembre devolvió 15 paquetes sin vulnerabilidades conocidas; [resultado JSON](dependencias-auditoria.json). |
 | Formato | git diff --check sin errores. |
 
 GitHub Actions tiene configurado el flujo [pruebas.yml](../../.github/workflows/pruebas.yml) para comprobar dependencias, Django, migraciones faltantes, pruebas y estáticos con PostgreSQL en pushes a main y pull requests. Su resultado remoto debe consultarse en Actions; las comprobaciones anteriores describen la validación local.
