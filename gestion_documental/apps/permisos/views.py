@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 
 from apps.permisos.services import PermisoService
-from apps.permisos.models import SolicitudAcceso, VotoAccesoSensible
+from apps.permisos.models import SolicitudAcceso
 from apps.documentos.models import Documento
 from apps.usuarios.models import Usuario
 from core.decorators.role_required import role_required
@@ -45,13 +45,9 @@ def gestionar_accesos_view(request, doc_id):
     solicitudes = list(estado_accesos['solicitudes_pendientes'])
     for sol in solicitudes:
         if documento.es_sensible:
-            sol.ya_voto = VotoAccesoSensible.objects.filter(
-                solicitud=sol, votante=user
-            ).exists()
-            # Contar aprobaciones
-            sol.aprobaciones_count = VotoAccesoSensible.objects.filter(
-                solicitud=sol, voto='APROBADO'
-            ).count()
+            votos = list(sol.votos.all())
+            sol.ya_voto = any(voto.votante_id == user.pk for voto in votos)
+            sol.aprobaciones_count = sum(voto.voto == 'APROBADO' for voto in votos)
         else:
             sol.ya_voto = False
             sol.aprobaciones_count = 0

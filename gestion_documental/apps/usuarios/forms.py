@@ -17,6 +17,7 @@ class LoginForm(forms.Form):
         label='Correo electrónico'
     )
     password = forms.CharField(
+        strip=False,
         widget=forms.PasswordInput(attrs={
             'class': 'form-input',
             'placeholder': '••••••••',
@@ -43,6 +44,7 @@ class CambiarContrasenaForm(forms.Form):
     """Formulario para cambiar contraseña."""
 
     nueva_contrasena = forms.CharField(
+        strip=False,
         widget=forms.PasswordInput(attrs={
             'class': 'form-input',
             'placeholder': 'Nueva contraseña',
@@ -51,6 +53,7 @@ class CambiarContrasenaForm(forms.Form):
         label='Nueva contraseña'
     )
     confirmar_contrasena = forms.CharField(
+        strip=False,
         widget=forms.PasswordInput(attrs={
             'class': 'form-input',
             'placeholder': 'Confirme nueva contraseña',

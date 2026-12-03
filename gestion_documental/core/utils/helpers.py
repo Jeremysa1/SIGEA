@@ -8,6 +8,7 @@ from django.shortcuts import redirect
 from django.utils.http import url_has_allowed_host_and_scheme
 
 MSG_ERROR_GENERICO = 'No se pudo completar la acción. Inténtalo de nuevo o contacta a soporte.'
+_MAX_ID = (1 << 63) - 1
 
 
 def validar_archivo_subido(file, extensiones=None, max_size=None):
@@ -89,6 +90,24 @@ def content_disposition_seguro(filename):
     seguro = nombre_archivo_seguro(filename)
     ascii_name = seguro.encode('ascii', 'ignore').decode() or 'archivo'
     return f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{urllib.parse.quote(seguro)}'
+
+
+def parse_id_seguro(valor):
+    """Identificador decimal ASCII dentro del rango de BigAutoField, o None."""
+    if isinstance(valor, bool):
+        return None
+    if isinstance(valor, int):
+        return valor if 0 <= valor <= _MAX_ID else None
+    if not isinstance(valor, str):
+        return None
+    texto = valor
+    if not texto or not texto.isascii() or not texto.isdecimal():
+        return None
+    digitos = texto.lstrip('0') or '0'
+    if len(digitos) > 19:
+        return None
+    identificador = int(digitos)
+    return identificador if identificador <= _MAX_ID else None
 
 
 def parse_fecha_segura(valor):

@@ -6,6 +6,7 @@ y verificación de permisos, solicitudes de acceso y votos sensibles.
 """
 from django.utils import timezone
 from django.db import transaction
+from django.db.models import Prefetch
 from .models import PermisoDocumento, SolicitudAcceso, VotoAccesoSensible
 from ..notificaciones.services import NotificacionService
 from ..usuarios.models import Usuario
@@ -114,9 +115,17 @@ class PermisoService:
         Crea una solicitud de acceso a un documento.
         Notifica según si el documento es sensible o no.
         """
+        from ..documentos.services import DocumentoService
         from ..documentos.models import Documento
 
-        documento = Documento.objects.get(pk=documento_id)
+        if not PermisoService.usuario_activo(solicitante):
+            raise ReglaNegocioError('Tu cuenta no tiene acceso.')
+        try:
+            documento = DocumentoService.documentos_visibles(solicitante).get(pk=documento_id)
+        except Documento.DoesNotExist:
+            AuditService.log(usuario=solicitante, accion='ACCESO_DENEGADO', request=request,
+                             detalle=f'Intento de solicitar acceso a una evidencia no descubrible: {documento_id}')
+            raise
 
         # Verificar que no sea el autor
         if documento.autor == solicitante:
@@ -474,11 +483,16 @@ class PermisoService:
         """
         from ..documentos.models import Documento
 
-        documento = Documento.objects.get(pk=documento_id)
+        documento = Documento.objects.select_related('autor').get(pk=documento_id)
 
         solicitudes_pendientes = SolicitudAcceso.objects.filter(
             documento=documento, estado='PENDIENTE'
-        ).select_related('solicitante').order_by('-fecha_solicitud')
+        ).select_related('solicitante__programa_academico').order_by('-fecha_solicitud')
+
+        if documento.es_sensible:
+            solicitudes_pendientes = solicitudes_pendientes.prefetch_related(
+                Prefetch('votos', queryset=VotoAccesoSensible.objects.select_related('votante'))
+            )
 
         usuarios_con_acceso = PermisoDocumento.objects.filter(
             documento=documento
@@ -492,9 +506,7 @@ class PermisoService:
         votos_por_solicitud = {}
         if documento.es_sensible:
             for sol in solicitudes_pendientes:
-                votos_por_solicitud[sol.id] = VotoAccesoSensible.objects.filter(
-                    solicitud=sol
-                ).select_related('votante')
+                votos_por_solicitud[sol.id] = list(sol.votos.all())
 
         puede_revocar = (usuario == documento.autor)
 

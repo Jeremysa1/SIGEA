@@ -29,15 +29,16 @@ class AuditoriaService:
         """Lista registros de auditoría con filtros opcionales."""
         from datetime import timedelta
 
-        from core.utils.helpers import parse_fecha_segura, inicio_dia
+        from core.utils.helpers import parse_fecha_segura, inicio_dia, parse_id_seguro
         queryset = RegistroAuditoria.objects.select_related(
             'usuario', 'usuario__programa_academico', 'documento', 'documento__categoria'
         ).order_by('-fecha_hora')
 
         if usuario:
             # Intentar filtrar por ID si es numérico, de lo contrario por nombre/email
-            if usuario.isdigit():
-                queryset = queryset.filter(usuario_id=usuario)
+            usuario_id = parse_id_seguro(usuario)
+            if usuario_id is not None:
+                queryset = queryset.filter(usuario_id=usuario_id)
             else:
                 queryset = queryset.filter(
                     Q(usuario__first_name__icontains=usuario) |
@@ -49,8 +50,9 @@ class AuditoriaService:
             queryset = queryset.filter(accion=accion)
 
         if documento:
-            if documento.isdigit():
-                queryset = queryset.filter(documento_id=documento)
+            documento_id = parse_id_seguro(documento)
+            if documento_id is not None:
+                queryset = queryset.filter(documento_id=documento_id)
             else:
                 queryset = queryset.filter(documento__titulo__icontains=documento)
 

@@ -204,7 +204,7 @@ El archivo `datos_iniciales.json` incluye:
 
 ## 11. Revisión del 27 de noviembre de 2026
 
-La suite suma 179 pruebas. Documentos, versiones, solicitudes, votos y permisos son de consulta en el admin; las operaciones de negocio se realizan mediante servicios con validación de permisos. Las búsquedas comparten la selección de documentos visibles. Lectura y descarga se autorizan por separado.
+La suite suma 198 pruebas. Documentos, versiones, solicitudes, votos y permisos son de consulta en el admin; las operaciones de negocio se realizan mediante servicios con validación de permisos. Las búsquedas comparten la selección de documentos visibles. Lectura y descarga se autorizan por separado.
 
 La migración usuarios.0008_email_unico impide correos duplicados sin distinguir mayúsculas y exige resolver los duplicados existentes antes de aplicarla. Los resultados y límites de la revisión están en [el informe general](../informes/revision-vigente.md).
 
@@ -268,3 +268,18 @@ python manage.py test tests.test_ciberseguridad --noinput
 ```
 
 Son 23 pruebas, incluidas las regresiones CS-01 y CS-02 del [informe vigente](../informes/revision-vigente.md). La recuperación solo acepta seis dígitos ASCII y devuelve errores uniformes; las entradas inválidas consumen intentos cuando hay un código vigente. El detalle bloqueado usa la misma selección de evidencias descubribles que la búsqueda y devuelve 404 para documentos de otro programa sin permiso. Se conservan el acceso legítimo y las solicitudes sobre evidencias del mismo programa o institucionales.
+
+
+### Correcciones de la auditoría del 3 de diciembre
+
+Las 19 regresiones de tests/test_correcciones_auditoria.py cubren los seis hallazgos de CodeRabbit y de la revisión manual. Se ejecutan junto con la suite general:
+
+```powershell
+python manage.py test tests.test_correcciones_auditoria --noinput
+```
+
+El superusuario activo puede completar su cambio inicial aunque no tenga habilitación de negocio; esta excepción no se extiende a cuentas normales ni a superusuarios inactivos. Los formularios conservan los espacios de las contraseñas en creación, cambio, recuperación y autenticación.
+
+La lectura denegada se audita en el servicio antes del 404 del detalle, sin duplicar el evento de las evidencias descubribles. La creación de solicitudes comprueba la misma visibilidad que las búsquedas y no genera solicitudes ni avisos sobre documentos ocultos.
+
+parse_id_seguro valida identificadores ASCII en el rango de BigAutoField; los filtros de texto de auditoría siguen aceptando nombres, correos y títulos. La gestión de accesos precarga programas, votos y votantes para evitar consultas por cada fila, manteniendo los dos votos favorables y el rechazo inmediato del flujo sensible.

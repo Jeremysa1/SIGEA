@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from .models import Usuario, ProgramaAcademico
 from .exceptions import AuthError
-from core.utils.helpers import ReglaNegocioError
+from core.utils.helpers import ReglaNegocioError, parse_id_seguro
 from core.cache_stats import bump_stats
 
 # M2: límites de intentos fallidos. Ninguno bloquea la cuenta para todas las IP,
@@ -328,8 +328,9 @@ class UsuarioService:
         queryset = Usuario.objects.all().order_by('-date_joined')
         if rol:
             queryset = queryset.filter(rol=rol)
-        if programa and str(programa).isdigit():
-            queryset = queryset.filter(programa_academico_id=programa)
+        programa_id = parse_id_seguro(programa)
+        if programa_id is not None:
+            queryset = queryset.filter(programa_academico_id=programa_id)
         if habilitado is not None:
             queryset = queryset.filter(esta_habilitado=habilitado)
         return queryset
@@ -430,7 +431,7 @@ class UsuarioService:
         if not usuario.is_authenticated:
             raise ReglaNegocioError('Inicia sesión para cambiar tu contraseña.')
         user = Usuario.objects.select_for_update().get(pk=usuario.pk)
-        if not user.is_active or not user.esta_habilitado:
+        if not user.is_active or (not user.esta_habilitado and not user.is_superuser):
             raise ReglaNegocioError('Tu cuenta no tiene acceso.')
         if not user.debe_cambiar_contrasena:
             raise ReglaNegocioError('La contraseña inicial ya fue cambiada.')

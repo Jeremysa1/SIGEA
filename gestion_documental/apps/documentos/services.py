@@ -5,7 +5,7 @@ Contiene toda la lógica de negocio relacionada con la gestión de documentos.
 """
 from datetime import timedelta
 
-from core.utils.helpers import ReglaNegocioError
+from core.utils.helpers import ReglaNegocioError, parse_id_seguro
 
 from django.db.models import Q, Count
 from django.core.cache import cache
@@ -116,7 +116,7 @@ class DocumentoService:
         return documento
 
     @staticmethod
-    def obtener_detalle_documento(documento_id, usuario):
+    def obtener_detalle_documento(documento_id, usuario, request=None):
         """Retorna documento con permisos y metadata extra."""
         from ..versiones.models import Version
         from ..auditoria.models import RegistroAuditoria
@@ -136,6 +136,9 @@ class DocumentoService:
         puede_ver = tiene_acceso
         
         if not puede_ver:
+            actor = usuario if getattr(usuario, 'is_authenticated', False) else None
+            AuditService.log(usuario=actor, accion='ACCESO_DENEGADO', documento=doc,
+                             request=request, detalle='Intento de ver el detalle sin permiso')
             raise PermissionError("No tienes permiso para ver este documento.")
 
         # Verificar si el usuario puede gestionar accesos
@@ -210,9 +213,11 @@ class DocumentoService:
             queryset = queryset.filter(
                 Q(titulo__icontains=query) | (Q(descripcion__icontains=query) & detalle_visible)
             ).distinct()
-        if programa_id and str(programa_id).isdigit():
+        programa_id = parse_id_seguro(programa_id)
+        categoria_id = parse_id_seguro(categoria_id)
+        if programa_id is not None:
             queryset = queryset.filter(programa_id=programa_id)
-        if categoria_id and str(categoria_id).isdigit():
+        if categoria_id is not None:
             queryset = queryset.filter(categoria_id=categoria_id)
         if factor_cna:
             queryset = queryset.filter(factor_cna=factor_cna)

@@ -406,7 +406,7 @@ def editar_documento(request, documento_id):
 def detalle_documento(request, documento_id):
     """Vista de detalle de un documento."""
     try:
-        context = DocumentoService.obtener_detalle_documento(documento_id, request.user)
+        context = DocumentoService.obtener_detalle_documento(documento_id, request.user, request=request)
         if not context:
             messages.error(request, 'La evidencia no existe.')
             return redirect('documentos:mis_documentos')
@@ -416,8 +416,6 @@ def detalle_documento(request, documento_id):
         doc = get_object_or_404(
             DocumentoService.documentos_visibles(request.user), pk=documento_id
         )
-        _auditar_denegado(request, doc, 'Intento de ver el detalle sin permiso')
-
         solicitud_pendiente = SolicitudAcceso.objects.filter(
             solicitante=request.user, documento=doc, estado='PENDIENTE'
         ).exists()

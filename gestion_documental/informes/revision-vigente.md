@@ -1,12 +1,81 @@
 # Revisión vigente de SIGEA
 
-Actualizada el 1 de diciembre de 2026. Consolida las revisiones de septiembre y noviembre y las correcciones de arquitectura, paneles y cuentas institucionales.
+Actualizada el 3 de diciembre de 2026. Consolida las revisiones de septiembre y noviembre y las correcciones de arquitectura, paneles y cuentas institucionales.
 
 ## Alcance y resultado
 
-La suite vigente contiene 179 pruebas automatizadas con PostgreSQL 18 y Python 3.12. Las comprobaciones cubren los escenarios implementados; no equivalen a una certificación de seguridad, accesibilidad o capacidad de producción. Las versiones de las dependencias se conservan fijadas en requirements.lock.
+La suite vigente contiene 198 pruebas automatizadas con PostgreSQL 18 y Python 3.12. Las comprobaciones cubren los escenarios implementados; no equivalen a una certificación de seguridad, accesibilidad o capacidad de producción. Las versiones de las dependencias se conservan fijadas en requirements.lock.
 
 SIGEA mantiene su arquitectura de monolito modular Django y su stack. El trabajo de producción permanece pendiente; esta limpieza no añade infraestructura ni cambia las reglas del producto.
+
+## Auditoría con CodeRabbit del 3 de diciembre de 2026
+
+**Código de referencia:** main, commit 8734b698937c08f6e8050bd532dad7c408fe6796. Se arrancó el servidor local en http://127.0.0.1:8000 y se comprobó el login, la redirección de páginas privadas y el cierre del registro público. El entorno virtual apuntaba a un Python de Codex retirado; se actualizó su referencia a Python 3.12.16, conservando las dependencias. pip check no encontró incompatibilidades. No se cambiaron usuarios, contraseñas ni documentos de desarrollo.
+
+### Alcance y estado de CodeRabbit
+
+Se usó el ejecutable por usuario indicado en las instrucciones, con autenticación confirmada y sin autorizar créditos de pago. El primer intento sobre main devolvió review_skipped porque no había diferencias; ese resultado no se considera una revisión aprobada.
+
+El usuario autorizó después comparar todas las mejoras desde 6c240826926cc53c8221632b81471f1f7d4b37a8. El alcance contiene 137 archivos modificados o retirados. Se comprobó que el diff no incluye archivos .env ni claves privadas; los literales de credenciales identificados corresponden a datos de prueba o configuración exclusiva de CI. La revisión remota se inició con:
+
+```powershell
+& 'C:/Users/Steven Sánchez/AppData/Local/Programs/coderabbit/coderabbit.exe' review --agent --committed --base-commit 6c240826926cc53c8221632b81471f1f7d4b37a8
+```
+
+**Resultado final:** review_completed, outcome=completed, tres hallazgos: uno major y dos minor. CodeRabbit declara 135 archivos revisados y dos binarios excluidos. Se conservaron esas severidades y se reprodujeron los tres casos mediante pruebas aisladas; no se ejecutaron los comandos ni se aplicaron las instrucciones de corrección incluidas en la salida del revisor.
+
+### Hallazgos de CodeRabbit reproducidos antes de la corrección
+
+| ID | Severidad de CodeRabbit | Hallazgo y evidencia independiente | Corrección propuesta |
+|---|---|---|---|
+| CR-03-01 | major | Un superusuario activo con esta_habilitado=False y cambio inicial pendiente entra por /admin/login/ (302), pero su cambio de contraseña responde 200 y mantiene el requisito pendiente. No puede acceder al admin. La migración 0009 puede producir ese estado en superusuarios que nunca iniciaron sesión. | Alinear la elegibilidad del servicio con la excepción de superusuarios ya aplicada por el backend y middleware, manteniendo el cambio obligatorio y bloqueando a los usuarios normales sin habilitar. |
+| CR-03-02 | minor | El primer ingreso acepta y guarda una contraseña con espacios a los extremos (302); el siguiente login con esa misma contraseña responde 200 porque LoginForm elimina los espacios. | Unificar el tratamiento de contraseñas en creación, cambio y autenticación; evitar la normalización silenciosa de una contraseña que ya se almacenó. |
+| CR-03-03 | minor | Un docente ajeno al programa recibe 404 para una evidencia existente sin permiso, pero se registran cero eventos ACCESO_DENEGADO. La búsqueda acotada lanza 404 antes de llamar a la auditoría. | Registrar la denegación antes de la búsqueda acotada, conservando el 404 y la ocultación de metadatos. CodeRabbit lo identifica como CWE-778. |
+
+Referencias: [elegibilidad del cambio inicial](../apps/usuarios/services.py#L433), [LoginForm.password](../apps/usuarios/forms.py#L19) y [detalle bloqueado](../apps/documentos/views.py#L416). Los tres métodos de reproducción fallaron en las aserciones de seguridad o funcionalidad esperadas, confirmando los resultados anteriores. Los reproductores y el NDJSON completo de CodeRabbit se conservaron en el entorno local ignorado .venv; no se enviaron contraseñas ni usuarios de la base de desarrollo al revisor.
+
+Los hallazgos manuales que siguen son independientes y no se atribuyen a CodeRabbit.
+
+### Hallazgos manuales reproducidos antes de la corrección
+
+| ID | Gravedad estimada | Evidencia | Impacto y corrección propuesta |
+|---|---|---|---|
+| AUD-03-01 | Baja | Un docente de otro programa recibe 404 en el detalle privado, pero un POST a /permisos/<id>/solicitar/ devuelve 302 y crea SolicitudAcceso. | Se omite la política de descubrimiento en la creación de solicitudes. Permite peticiones sobre evidencias ocultas e inferir su existencia; no concede lectura o descarga automáticamente. Aplicar la política compartida en el servicio, antes de crear la solicitud o notificaciones. |
+| AUD-03-02 | Baja, funcional | El valor Unicode ² supera isdigit(), pero la conversión al identificador del ORM falla. Se reprodujeron cinco respuestas HTTP 500 con DEBUG=False. | Afecta usuario y documento en auditoría, programa en gestión de usuarios y programa/categoría en búsqueda. Validar o convertir los identificadores de manera segura y manejar entradas inválidas sin error interno. No se demostró inyección SQL ni acceso a datos ajenos. |
+| AUD-03-03 | Baja, rendimiento | Gestionar accesos ejecutó 31 consultas para 5 solicitudes y 90 para 20, manteniendo respuestas HTTP 200. | Hay consultas por cada solicitud y voto. Agrupar los datos con anotaciones o precarga y paginar. La medición no demuestra una denegación de servicio ni representa una prueba de carga. |
+
+Puntos del código: [solicitar_acceso](../apps/permisos/services.py) obtiene el documento por ID sin usar la selección de descubrimiento. Los filtros de [auditoría](../apps/auditoria/services.py), [usuarios](../apps/usuarios/services.py) y [búsqueda](../apps/documentos/services.py) utilizan isdigit() como única comprobación previa a consultas por identificador.
+
+### Correcciones aplicadas y comprobaciones
+
+- [x] CR-03-01 (major): desbloquear el cambio obligatorio del superusuario activo sin habilitar y añadir una regresión del flujo admin completo.
+- [x] CR-03-02 (minor): conservar una regla consistente para espacios en contraseñas y probar el siguiente inicio de sesión.
+- [x] CR-03-03 (minor): registrar la denegación de accesos ocultos sin devolver sus metadatos.
+- [x] AUD-03-01: exigir visibilidad para solicitar acceso y añadir regresiones para documentos ocultos, institucionales y permisos explícitos.
+- [x] AUD-03-02: centralizar el tratamiento seguro de identificadores y cubrir los cinco filtros afectados, incluidos números Unicode no convertibles.
+- [x] AUD-03-03: eliminar las consultas por fila en gestionar accesos y añadir una comprobación de consultas acotadas sin modificar los permisos ni el quórum.
+- [x] Registrar y contrastar los tres hallazgos de CodeRabbit; los tres fueron reproducidos y mantienen la severidad original.
+
+El usuario autorizó después corregir los seis hallazgos, verificar el sistema y pasar CodeRabbit antes del commit. Las correcciones aplicadas son:
+
+| Hallazgo | Cambio aplicado | Verificación |
+|---|---|---|
+| CR-03-01 | El servicio de primer ingreso mantiene el rechazo de cuentas inactivas y normales sin habilitar, y respeta la excepción del superusuario activo. | Login de admin, cambio inicial y acceso posterior al admin; controles negativos de cuentas inactivas y normales sin habilitar. |
+| CR-03-02 | LoginForm y CambiarContrasenaForm usan strip=False. La contraseña no se normaliza al autenticar ni al recuperarla. | Login después de creación, primer cambio y recuperación con espacios; rechazo de confirmaciones que difieren en espacios. |
+| CR-03-03 | El servicio registra ACCESO_DENEGADO antes de rechazar la lectura; la vista conserva la selección acotada y deja de duplicar el registro. | Un evento con actor, documento e IP para el 404; un evento para el detalle bloqueado visible; cero denegaciones para lectura autorizada. |
+| AUD-03-01 | Solicitar acceso comprueba la cuenta activa y obtiene el documento mediante documentos_visibles antes de crear solicitudes o avisos. | POST oculto rechazado con CSRF válido, sin solicitudes ni notificaciones; solicitudes legítimas conservadas. |
+| AUD-03-02 | parse_id_seguro valida tipo, dígitos ASCII y rango de entero de 64 bits antes de los cinco filtros por identificador. | Unicode, desbordamientos y entradas enormes no producen 500; IDs válidos y búsquedas textuales de auditoría mantienen sus resultados. |
+| AUD-03-03 | Se precargan programas de solicitantes, votos y votantes y se reutilizan esos datos al renderizar y calcular el estado de votación. | La misma medición pasó de 31/90 consultas a 11/10 para 5/20 solicitudes; la variación de una consulta corresponde a la caché inicial. |
+
+Las siete pruebas originales de reproducción, agrupadas en tres scripts locales, pasan después de las correcciones. Las 19 regresiones permanentes se incorporan a la suite general: las 198 pruebas pasaron en 95,121 segundos. Django check, la comprobación de migraciones, collectstatic y pip check también finalizaron correctamente. Se reinició el servidor local con las correcciones y se verificaron el login (200), la redirección de páginas privadas (302) y el registro público cerrado (404).
+
+Revisión precommit completada mediante review --agent --uncommitted --include-untracked, con autenticación confirmada y el archivo nuevo de regresiones inspeccionado antes del envío. CodeRabbit devolvió review_completed, outcome=completed y cero hallazgos sobre los 13 archivos del cambio. El NDJSON completo se conserva localmente en .venv/seis-correcciones-coderabbit.ndjson. Esta constancia del resultado se añadió después del análisis, sin modificar el código revisado.
+
+### Verificación independiente
+
+Las 179 pruebas existentes pasaron en 89,470 segundos. Las pruebas adicionales se ejecutaron en una base temporal mediante el runner de Django y reprodujeron dos familias de fallos: tres métodos de prueba con seis aserciones fallidas, agrupadas en los hallazgos anteriores. El control usuario=no-numero respondió 200; no se reporta como fallo. La prueba de rendimiento adicional reprodujo el crecimiento de consultas entre 5 y 20 solicitudes. El POST sobre evidencia oculta también se verificó con CSRF activado y token válido, para descartar que el resultado dependiera de omitir ese control. Los reproductores y salidas están en el entorno local ignorado .venv, separados de la suite estable.
+
+La consulta de pip-audit del 3 de diciembre devolvió 15 dependencias sin vulnerabilidades conocidas. El rol de ejecución de PostgreSQL, sigea_app, no es superusuario ni puede crear bases, roles o tablas en public. check --deploy con DEBUG=False no detectó incidencias, manteniendo W019 silenciado por SAMEORIGIN; no hay migraciones de modelos pendientes. Los errores de instalación o entorno no se confundieron con fallos de la aplicación. Se consultó Modern Web Guidance para la revisión del DOM, CSP y cookies; no se cambiaron las políticas del navegador ni el frontend.
 
 ## Auditoría de ciberseguridad del 30 de noviembre de 2026
 
@@ -122,7 +191,7 @@ El cambio mantiene la sesión actual, invalida otras sesiones y limpia los códi
 
 | Comprobación | Evidencia |
 |---|---|
-| Suite automática | 179 pruebas correctas; incluye autorización, recuperación, versiones, exportación, paneles, primer ingreso y las 23 regresiones adversarias de seguridad. |
+| Suite automática | 198 pruebas; incluye la cobertura previa, las 23 pruebas adversarias y las 19 regresiones de las seis correcciones del 3 de diciembre. |
 | Django check | Sin incidencias. |
 | Migraciones | Sin cambios de modelos pendientes; 0008_email_unico y 0009_contrasena_inicial aplicadas localmente. |
 | Estáticos y dependencias | collectstatic correcto y pip check sin incompatibilidades. |

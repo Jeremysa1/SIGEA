@@ -47,7 +47,8 @@ class NotificacionesRevisoresTest(MediaTestCase):
 
     def test_solicitud_sensible_avisa_a_autor_coordinadora_y_decana_una_vez(self):
         coordinadora = crear_usuario('COORDINADOR')
-        doc = crear_documento(self.docente_b, estado='APROBADO', es_sensible=True)
+        doc = crear_documento(self.docente_b, estado='APROBADO', es_sensible=True,
+                             visibilidad='INSTITUCIONAL')
         solicitante = crear_usuario('DOCENTE_PLANTA', programa=self.programa_a)
         PermisoService.solicitar_acceso(solicitante, doc.id, 'Revisión')
         for usuario in (self.docente_b, coordinadora, self.decana):
