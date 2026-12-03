@@ -1,6 +1,6 @@
 # Guía de diseño de SIGEA
 
-Actualizada el 30 de noviembre de 2026.
+Actualizada el 3 de diciembre de 2026.
 
 ## Identidad y recursos
 
@@ -50,3 +50,12 @@ Los estados de revisión y el grado CNA representan datos diferentes. El progres
 ## Verificación
 
 La suite [test_reglas_diseno.py](../tests/test_reglas_diseno.py) comprueba restricciones de plantillas y CSS. Los paneles se cubren en [test_paneles_rol.py](../tests/test_paneles_rol.py). Complementar las pruebas con revisión visual de escritorio y móvil cuando cambie la interfaz.
+
+
+## Tablas, filtros y formularios con HTMX
+
+Los listados de búsqueda, usuarios y auditoría actualizan sus filtros y páginas sin recargar el shell. Usan los mismos tokens azules y superficies blancas. El encabezado de tabla permanece visible dentro del área desplazable en escritorio; en móvil se conserva la presentación en tarjetas con etiquetas. Las regiones desplazables tienen nombre y acceso por teclado, y las filas resaltan al contener el foco.
+
+Los filtros y el orden se aplican con botones explícitos. Se muestra un resumen de resultados y un indicador de actualización; los cambios se anuncian sin leer toda la tabla. Un fallo de red conserva la lista anterior e indica cómo volver a intentar. Los enlaces y formularios GET siguen funcionando sin JavaScript.
+
+Subir y editar evidencias muestran campos obligatorios, resumen de errores enfocable con enlaces y referencias de error asociadas a los controles. Se conservan los valores enviados; el archivo debe seleccionarse nuevamente tras un error, como requiere el navegador. La validación del servidor, las confirmaciones y CSRF se mantienen. Se consultó Modern Web Guidance para tablas adaptables, formularios y accesibilidad.

@@ -247,8 +247,67 @@
   /* Selects que envían su formulario al cambiar (orden de resultados, filtros rápidos) */
   function iniciarEnvioAlCambiar() {
     document.addEventListener('change', function (e) {
-      if (e.target.matches('[data-enviar-al-cambiar]') && e.target.form) e.target.form.submit();
+      if (e.target.matches('[data-enviar-al-cambiar]') && e.target.form) e.target.form.requestSubmit();
     });
+  }
+
+  /* Listados HTMX: errores recuperables, sesión caducada y foco tras paginar. */
+  function iniciarListados() {
+    var focoAnterior = null;
+    document.addEventListener('htmx:beforeRequest', function (e) {
+      var listado = e.detail.target;
+      if (!listado || listado.id !== 'sg-listado') return;
+      listado.setAttribute('aria-busy', 'true');
+      listado.querySelector('[data-estado-listado]').textContent = '';
+    });
+    document.addEventListener('htmx:beforeSwap', function (e) {
+      if (!e.detail.target || e.detail.target.id !== 'sg-listado') return;
+      var destino = e.detail.xhr.responseURL;
+      if (destino && new URL(destino).pathname !== window.location.pathname) {
+        e.detail.shouldSwap = false;
+        window.location.assign(destino);
+        return;
+      }
+      var activo = document.activeElement;
+      focoAnterior = activo && e.detail.target.contains(activo) ? activo : null;
+    });
+    function mostrarError(e) {
+      var listado = document.getElementById('sg-listado');
+      if (!listado || !e.detail.target || e.detail.target.id !== 'sg-listado') return;
+      listado.removeAttribute('aria-busy');
+      listado.querySelector('[data-estado-listado]').classList.remove('sg-oculto');
+      listado.querySelector('[data-estado-listado]').textContent =
+        'No pudimos actualizar los resultados. Conservamos la lista anterior. Intenta aplicar los filtros otra vez.';
+    }
+    ['htmx:responseError', 'htmx:sendError', 'htmx:timeout'].forEach(function (evento) {
+      document.addEventListener(evento, mostrarError);
+    });
+    document.addEventListener('htmx:afterRequest', function (e) {
+      if (e.detail.target && e.detail.target.id === 'sg-listado') {
+        e.detail.target.removeAttribute('aria-busy');
+      }
+    });
+    document.addEventListener('htmx:afterSettle', function (e) {
+      var listado = document.getElementById('sg-listado');
+      if (!listado || !e.detail.target || e.detail.target.id !== 'sg-listado') return;
+      iniciarResaltado();
+      var resumen = listado.querySelector('[data-resumen-listado]');
+      listado.querySelector('[data-estado-listado]').classList.add('sg-oculto');
+      listado.querySelector('[data-estado-listado]').textContent = resumen ? resumen.textContent : '';
+      var activo = document.activeElement;
+      var conservaFoco = activo && activo !== document.body && activo !== document.documentElement;
+      if (focoAnterior && !focoAnterior.isConnected && !conservaFoco) {
+        var anterior = focoAnterior.id && document.getElementById(focoAnterior.id);
+        if (anterior) anterior.focus({ preventScroll: true });
+        else if (resumen) { resumen.tabIndex = -1; resumen.focus({ preventScroll: true }); }
+      }
+      focoAnterior = null;
+    });
+  }
+
+  function enfocarErrores() {
+    var resumen = document.querySelector('[data-errores-formulario]');
+    if (resumen) resumen.focus();
   }
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -264,5 +323,7 @@
     iniciarArchivos();
     iniciarClaves();
     iniciarBuscador();
+    iniciarListados();
+    enfocarErrores();
   });
 })();

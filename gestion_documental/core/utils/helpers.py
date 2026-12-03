@@ -11,6 +11,19 @@ MSG_ERROR_GENERICO = 'No se pudo completar la acción. Inténtalo de nuevo o con
 _MAX_ID = (1 << 63) - 1
 
 
+def render_listado(request, plantilla, contexto):
+    """El mismo listado para navegación normal y actualización parcial de HTMX."""
+    from django.shortcuts import render
+    from django.utils.cache import patch_vary_headers
+
+    parcial = (request.headers.get('HX-Request') == 'true'
+               and request.headers.get('HX-Target') == 'sg-listado'
+               and request.headers.get('HX-History-Restore-Request') != 'true')
+    respuesta = render(request, plantilla + ('#listado' if parcial else ''), contexto)
+    patch_vary_headers(respuesta, ('HX-Request', 'HX-Target', 'HX-History-Restore-Request'))
+    return respuesta
+
+
 def validar_archivo_subido(file, extensiones=None, max_size=None):
     """Valida extensión y tamaño de un archivo subido. Lanza ValidationError si falla."""
     if file is None:

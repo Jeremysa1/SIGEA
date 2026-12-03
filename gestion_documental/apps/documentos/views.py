@@ -4,6 +4,7 @@ Vistas del módulo de documentos.
 Las vistas reciben la petición HTTP, validan formularios y delegan
 la lógica de negocio al servicio correspondiente.
 """
+from core.utils.helpers import render_listado
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -224,7 +225,7 @@ def busqueda_avanzada_view(request):
                 not doc.tiene_acceso and doc.id in solicitudes_ids
             )
 
-    return render(request, 'documentos/busqueda_avanzada.html', {
+    return render_listado(request, 'documentos/busqueda_avanzada.html', {
         'page_obj':        page_obj,
         'hay_busqueda':    hay_busqueda,
         'categorias':      DocumentoService.listar_categorias(),

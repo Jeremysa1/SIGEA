@@ -3,7 +3,8 @@
 {% block title %}Auditoría · SIGEA{% endblock %}
 
 {% block content %}
-<div class="sg-pagina">
+{% partialdef listado inline %}
+<div id="sg-listado" class="sg-listado sg-pila" hx-target="this" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
   <header class="sg-cabecera">
     <div class="sg-cabecera__texto">
       <span class="sg-titulo-icono" aria-hidden="true">{% icono "shield" %}</span>
@@ -16,7 +17,7 @@
     </div>
   </header>
 
-  <form method="get" class="sg-hoja">
+  <form method="get" class="sg-hoja" action="{% url 'auditoria:lista' %}" hx-get="{% url 'auditoria:lista' %}" aria-label="Filtros del listado">
     <div class="sg-hoja__cuerpo sg-filtros">
       <div class="sg-campo"><label for="a-usuario">Usuario</label><input id="a-usuario" name="usuario" type="text" value="{{ request.GET.usuario|default:'' }}" placeholder="Nombre, correo o ID"></div>
       <div class="sg-campo"><label for="a-documento">Evidencia</label><input id="a-documento" name="documento" type="text" value="{{ request.GET.documento|default:'' }}" placeholder="Título o ID"></div>
@@ -26,15 +27,18 @@
       <div class="sg-campo"><label for="a-hasta">Hasta</label><input id="a-hasta" name="fecha_fin" type="date" value="{{ request.GET.fecha_fin|default:'' }}"></div>
       <div class="sg-filtros__acciones">
         <button type="submit" class="sg-btn sg-btn--marca">Filtrar</button>
-        <a class="sg-btn sg-btn--fantasma" href="{% url 'auditoria:lista' %}">Limpiar</a>
+        <a class="sg-btn sg-btn--fantasma" href="{% url 'auditoria:lista' %}" hx-get="{% url 'auditoria:lista' %}">Limpiar</a>
       </div>
     </div>
   </form>
 
+<div class="sg-listado__estado"><p class="sg-listado__resumen" data-resumen-listado>{{ stats.total|plural:"registro encontrado,registros encontrados" }}</p><span class="sg-listado__carga" aria-hidden="true">Actualizando…</span></div>
+<p class="sg-listado__mensaje sg-oculto" data-estado-listado role="status" aria-atomic="true"></p>
   <section class="sg-hoja">
     {% if page_obj %}
-    <div class="sg-tabla-marco">
+    <div class="sg-tabla-marco" tabindex="0" role="region" aria-label="Registros de auditoría">
       <table class="sg-tabla">
+        <caption class="sg-oculto">Actividad registrada con los filtros seleccionados</caption>
         <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Evidencia o detalle</th><th scope="col">IP</th></tr></thead>
         <tbody>
         {% for registro in page_obj %}
@@ -66,10 +70,11 @@
         </tbody>
       </table>
     </div>
-    {% include "partials/paginacion.html" %}
+    {% include "partials/paginacion.html" with dinamica=True %}
     {% else %}
       {% include "componentes/estado_vacio.html" with icono="shield" titulo="No hay registros con esos filtros" texto="Prueba con un rango de fechas más amplio o quita la acción." %}
     {% endif %}
   </section>
 </div>
+{% endpartialdef %}
 {% endblock %}

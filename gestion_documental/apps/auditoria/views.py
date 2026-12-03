@@ -1,6 +1,7 @@
 """
 Vistas del módulo de auditoría.
 """
+from core.utils.helpers import render_listado
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -63,7 +64,7 @@ def lista_auditoria(request):
 
     from apps.auditoria.models import RegistroAuditoria
 
-    return render(request, 'auditoria/lista.html', {
+    return render_listado(request, 'auditoria/lista.html', {
         'page_obj': page_obj,
         'stats': stats,
         'acciones': RegistroAuditoria.Accion.choices,

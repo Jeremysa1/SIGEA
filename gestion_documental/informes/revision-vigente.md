@@ -4,7 +4,7 @@ Actualizada el 3 de diciembre de 2026. Consolida las revisiones de septiembre y 
 
 ## Alcance y resultado
 
-La suite vigente contiene 198 pruebas automatizadas con PostgreSQL 18 y Python 3.12. Las comprobaciones cubren los escenarios implementados; no equivalen a una certificación de seguridad, accesibilidad o capacidad de producción. Las versiones de las dependencias se conservan fijadas en requirements.lock.
+La suite vigente contiene 206 pruebas automatizadas con PostgreSQL 18 y Python 3.12. Las comprobaciones cubren los escenarios implementados; no equivalen a una certificación de seguridad, accesibilidad o capacidad de producción. Las versiones de las dependencias se conservan fijadas en requirements.lock.
 
 SIGEA mantiene su arquitectura de monolito modular Django y su stack. El trabajo de producción permanece pendiente; esta limpieza no añade infraestructura ni cambia las reglas del producto.
 
@@ -191,7 +191,7 @@ El cambio mantiene la sesión actual, invalida otras sesiones y limpia los códi
 
 | Comprobación | Evidencia |
 |---|---|
-| Suite automática | 198 pruebas; incluye la cobertura previa, las 23 pruebas adversarias y las 19 regresiones de las seis correcciones del 3 de diciembre. |
+| Suite automática | 206 pruebas aprobadas; incluye las 23 adversarias, las 19 regresiones de auditoría y las ocho de listados HTMX. |
 | Django check | Sin incidencias. |
 | Migraciones | Sin cambios de modelos pendientes; 0008_email_unico y 0009_contrasena_inicial aplicadas localmente. |
 | Estáticos y dependencias | collectstatic correcto y pip check sin incompatibilidades. |
@@ -231,3 +231,21 @@ Se retiraron 16 funciones o métodos sin referencias en el código, plantillas, 
 Se comparte el mensaje de error genérico entre las cuatro aplicaciones que lo repetían. Las cuatro ramas de recuperación que invalidaban la autorización usan una sola función para limpiar las mismas claves de sesión. Se eliminaron imports sin uso.
 
 El script test_templates.py imprimía errores de compilación sin hacer fallar la suite y modificaba el entorno al importarse. Su comprobación se integra con aserciones en la prueba existente de plantillas; el script se elimina y la suite conserva sus 156 casos. El análisis estático se contrastó con las rutas activas y la carga automática de Django: no se eliminaron clases de admin, validadores, migraciones ni recursos solo por carecer de una llamada directa.
+
+
+## Primera mejora de interfaz con Django y HTMX
+
+El 3 de diciembre se incorporó HTMX 2.0.11 como recurso local con licencia y distribución verificada. Búsqueda de evidencias, gestión de usuarios y auditoría comparten la navegación normal y fragmentos de Django para filtros y paginación; se mantienen los servicios, permisos y formularios POST. El azul y blanco y los tokens existentes se conservan.
+
+Las tablas tienen encabezados fijos en escritorio, regiones desplazables accesibles y presentación móvil en tarjetas. Los filtros y el orden tienen acciones explícitas; la URL y las exportaciones reflejan los filtros aplicados. Los formularios de subir y editar evidencias muestran un resumen enfocable y errores asociados a los controles, conservando los datos enviados.
+
+Se desactivaron eval, scripts en respuestas, peticiones externas y caché HTML de historial de HTMX. La CSP se conserva. Se verificaron errores de red recuperables, redirección al login al caducar la sesión y el borrador de alta de usuario durante el filtrado.
+
+Validación: 206 pruebas aprobadas en 100,682 segundos; Django check sin incidencias, sin migraciones pendientes, collectstatic y pip check correctos. Una prueba adicional en Chrome con PostgreSQL y archivos temporales comprobó paginación sin recargar el documento, historial, filtros, exportaciones, errores de formulario, móvil sin desbordamiento y navegación sin JavaScript. Las ocho regresiones permanentes están en tests/test_listados_htmx.py. Esta validación corresponde a los cambios locales; no se atribuye a CodeRabbit ni a GitHub Actions.
+
+
+### Revisión precommit de la integración HTMX
+
+La primera revisión, con review --agent --uncommitted --include-untracked y autenticación confirmada, terminó como review_completed sobre los 19 archivos: dos hallazgos minor. Se corrigió la etiqueta de Factor CNA para derivarla del carácter obligatorio u opcional del campo. También se corrigió la restauración del foco para que actúe únicamente si el intercambio retiró el control enfocado y el usuario no eligió otro control.
+
+El segundo caso se reprodujo en Chrome con una respuesta de filtros demorada mientras se escribía en el borrador externo de creación de usuarios: falló antes del cambio y pasó después. La regresión de formularios comprueba que Factor CNA siga siendo opcional y que la etiqueta lo indique. La segunda revisión de los cambios corregidos terminó como review_completed, outcome=completed, con cero hallazgos sobre los 19 archivos. Antes de registrar este resultado se contrastaron las huellas de todos los archivos: el código y las pruebas coincidían con el alcance revisado. Las 206 pruebas volvieron a pasar en 108,417 segundos. Las salidas NDJSON se conservan en el entorno local ignorado .venv/htmx-coderabbit-precommit.ndjson y .venv/htmx-coderabbit-corregido.ndjson. Esta constancia se añadió tras completar la revisión, sin modificar el código revisado.

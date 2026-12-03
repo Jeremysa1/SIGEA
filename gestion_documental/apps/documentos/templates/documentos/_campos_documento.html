@@ -1,24 +1,32 @@
 {% load sigea %}
 {# Campos compartidos de subir y editar evidencia. Contexto: form, con_archivo (bool) #}
+<p class="sg-campo__ayuda">Los campos marcados como obligatorios deben completarse. Puedes revisar los datos antes de guardar.</p>
+{% if form.errors %}
+<div class="sg-resumen-errores" tabindex="-1" data-errores-formulario role="alert">
+  <h2>Revisa estos datos para continuar</h2>
+  <ul>{% for campo in form %}{% for error in campo.errors %}<li><a href="#{{ campo.id_for_label }}">{{ campo.label }}: {{ error }}</a></li>{% endfor %}{% endfor %}</ul>
+  {% if con_archivo %}<p>Si elegiste un archivo, vuelve a seleccionarlo antes de enviar.</p>{% endif %}
+</div>
+{% endif %}
 {% if form.non_field_errors %}<div class="sg-aviso sg-aviso--error" role="alert">{% icono "circle-alert" %}<span>{{ form.non_field_errors|join:" " }}</span></div>{% endif %}
 
 {% if con_archivo %}
 <div class="sg-campo{% if form.archivo.errors %} sg-campo--error{% endif %}">
-  <span class="sg-etiqueta" id="archivo-etiqueta">Archivo</span>
+  <span class="sg-etiqueta" id="archivo-etiqueta">Archivo (obligatorio)</span>
   <label class="sg-archivo">
     {% icono "upload" "sg-vacio__icono" %}
     <strong data-archivo-nombre>Arrastra el archivo o elígelo de tu equipo</strong>
     <span>PDF, Word, Excel o PowerPoint · máximo 10 MB</span>
     <input type="file" name="archivo" id="id_archivo" accept=".pdf,.docx,.xlsx,.pptx" required aria-labelledby="archivo-etiqueta"{% if form.archivo.errors %} aria-invalid="true" aria-describedby="archivo-error"{% endif %}>
   </label>
-  {% for e in form.archivo.errors %}<p class="sg-campo__error" id="archivo-error">{% icono "circle-alert" "sg-icono--sm" %}{{ e }}</p>{% endfor %}
+  {% if form.archivo.errors %}<div id="archivo-error">{% for e in form.archivo.errors %}<p class="sg-campo__error">{% icono "circle-alert" "sg-icono--sm" %}{{ e }}</p>{% endfor %}</div>{% endif %}
 </div>
 {% endif %}
 
 <div class="sg-campo{% if form.titulo.errors %} sg-campo--error{% endif %}">
-  <label for="id_titulo">Título</label>
-  <input type="text" name="titulo" id="id_titulo" value="{{ form.titulo.value|default:'' }}" maxlength="255" required placeholder="Ej.: Plan de cualificación docente 2026">
-  {% for e in form.titulo.errors %}<p class="sg-campo__error">{% icono "circle-alert" "sg-icono--sm" %}{{ e }}</p>{% endfor %}
+  <label for="id_titulo">Título <span class="sg-texto-2">(obligatorio)</span></label>
+  <input type="text" name="titulo" id="id_titulo" value="{{ form.titulo.value|default:'' }}" maxlength="255" required{% if form.titulo.errors %} aria-invalid="true" aria-describedby="id_titulo_error"{% endif %} placeholder="Ej.: Plan de cualificación docente 2026">
+  {% if form.titulo.errors %}<div id="id_titulo_error">{% for e in form.titulo.errors %}<p class="sg-campo__error">{% icono "circle-alert" "sg-icono--sm" %}{{ e }}</p>{% endfor %}</div>{% endif %}
 </div>
 
 <div class="sg-campo">
@@ -28,38 +36,39 @@
 
 <div class="sg-form__fila sg-form__fila--2">
   <div class="sg-campo{% if form.factor_cna.errors %} sg-campo--error{% endif %}">
-    <label for="id_factor_cna">Factor CNA</label>
+    <label for="id_factor_cna">Factor CNA <span class="sg-texto-2">({% if form.factor_cna.field.required %}obligatorio{% else %}opcional{% endif %})</span></label>
     {{ form.factor_cna }}
     <p class="sg-campo__ayuda">El factor de acreditación al que aporta esta evidencia.</p>
-    {% for e in form.factor_cna.errors %}<p class="sg-campo__error">{% icono "circle-alert" "sg-icono--sm" %}{{ e }}</p>{% endfor %}
+    {% if form.factor_cna.errors %}<div id="id_factor_cna_error">{% for e in form.factor_cna.errors %}<p class="sg-campo__error">{% icono "circle-alert" "sg-icono--sm" %}{{ e }}</p>{% endfor %}</div>{% endif %}
   </div>
   <div class="sg-campo{% if form.programa.errors %} sg-campo--error{% endif %}">
-    <label for="id_programa">Programa</label>
+    <label for="id_programa">Programa <span class="sg-texto-2">(obligatorio)</span></label>
     {{ form.programa }}
-    {% for e in form.programa.errors %}<p class="sg-campo__error">{% icono "circle-alert" "sg-icono--sm" %}{{ e }}</p>{% endfor %}
+    {% if form.programa.errors %}<div id="id_programa_error">{% for e in form.programa.errors %}<p class="sg-campo__error">{% icono "circle-alert" "sg-icono--sm" %}{{ e }}</p>{% endfor %}</div>{% endif %}
   </div>
   <div class="sg-campo{% if form.categoria.errors %} sg-campo--error{% endif %}">
-    <label for="id_categoria">Categoría</label>
+    <label for="id_categoria">Categoría <span class="sg-texto-2">(obligatorio)</span></label>
     {{ form.categoria }}
-    {% for e in form.categoria.errors %}<p class="sg-campo__error">{% icono "circle-alert" "sg-icono--sm" %}{{ e }}</p>{% endfor %}
+    {% if form.categoria.errors %}<div id="id_categoria_error">{% for e in form.categoria.errors %}<p class="sg-campo__error">{% icono "circle-alert" "sg-icono--sm" %}{{ e }}</p>{% endfor %}</div>{% endif %}
   </div>
   <div class="sg-campo">
     <label for="id_fecha_vigencia">Vigente hasta <span class="sg-texto-2">(opcional)</span></label>
-    <input type="date" name="fecha_vigencia" id="id_fecha_vigencia" value="{{ form.fecha_vigencia.value|date:'Y-m-d'|default:form.fecha_vigencia.value|default:'' }}">
+    <input type="date" name="fecha_vigencia" id="id_fecha_vigencia"{% if form.fecha_vigencia.errors %} aria-invalid="true" aria-describedby="id_fecha_vigencia_error"{% endif %} value="{{ form.fecha_vigencia.value|date:'Y-m-d'|default:form.fecha_vigencia.value|default:'' }}">
+    {% if form.fecha_vigencia.errors %}<div id="id_fecha_vigencia_error">{% for e in form.fecha_vigencia.errors %}<p class="sg-campo__error">{{ e }}</p>{% endfor %}</div>{% endif %}
   </div>
 </div>
 
 <fieldset class="sg-campo">
   <legend class="sg-etiqueta">¿Quién puede encontrarla?</legend>
   <div class="sg-opciones sg-opciones--fila">
-    <label class="sg-opcion"><input type="radio" name="visibilidad" value="PROGRAMA"{% if form.visibilidad.value == 'PROGRAMA' or not form.visibilidad.value %} checked{% endif %}>
+    <label class="sg-opcion"><input type="radio" name="visibilidad" id="id_visibilidad_0" value="PROGRAMA"{% if form.visibilidad.value == 'PROGRAMA' or not form.visibilidad.value %} checked{% endif %}>
       <span><strong>Mi programa</strong><small>La ven los docentes de tu programa, que pueden pedirte acceso.</small></span></label>
-    <label class="sg-opcion"><input type="radio" name="visibilidad" value="INSTITUCIONAL"{% if form.visibilidad.value == 'INSTITUCIONAL' %} checked{% endif %}>
+    <label class="sg-opcion"><input type="radio" name="visibilidad" id="id_visibilidad_1" value="INSTITUCIONAL"{% if form.visibilidad.value == 'INSTITUCIONAL' %} checked{% endif %}>
       <span><strong>Toda la facultad</strong><small>Aparece en las búsquedas de todos los programas.</small></span></label>
   </div>
 </fieldset>
 
 <label class="sg-opcion">
-  <input type="checkbox" name="es_sensible"{% if form.es_sensible.value %} checked{% endif %}>
+  <input type="checkbox" name="es_sensible" id="id_es_sensible"{% if form.es_sensible.value %} checked{% endif %}>
   <span><strong>{% icono "lock" "sg-icono--sm" %} Documento sensible</strong><small>Para verlo hará falta el voto de dos personas: tú, la Coordinadora o la Decana.</small></span>
 </label>

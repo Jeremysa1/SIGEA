@@ -14,7 +14,7 @@ Centraliza, organiza y protege las evidencias de cada factor CNA en un solo luga
 ![Django](https://img.shields.io/badge/Django-6.1-0C4B33?logo=django&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
-![Pruebas](https://img.shields.io/badge/pruebas-198%20OK-2f7a5f)
+![Pruebas](https://img.shields.io/badge/pruebas-206%20OK-2f7a5f)
 ![WCAG](https://img.shields.io/badge/accesibilidad-WCAG%202.1%20AA-142a59)
 ![Seguridad](https://img.shields.io/badge/seguridad-Zero--Trust-142a59)
 
@@ -247,7 +247,7 @@ Las cuentas se crean desde **Usuarios → Agregar usuario**, exclusivamente por 
 ./venv/Scripts/python.exe manage.py test tests
 ```
 
-Son 198 pruebas: permisos, aprobación, votación Zero-Trust, versionado, auditoría, autenticación, riesgos de la auditoría, paneles por rol y reglas del sistema de diseño (sin estilos en línea, sin colores fuera de los tokens, sin textos menores de 12 px). Incluyen regresiones de recuperación de contraseña, permisos de descarga, reclasificación sensible, formularios con CSRF y reglas compartidas entre servicios y admin. Las 23 pruebas adversarias incluyen códigos de recuperación malformados y aislamiento entre programas. Otras 19 regresiones cubren el cambio inicial del superusuario, contraseñas con espacios, auditoría de denegaciones, solicitudes ocultas, filtros inválidos y consultas acotadas. GitHub Actions ejecuta la suite con PostgreSQL en cada push y pull request.
+Son 206 pruebas: permisos, aprobación, votación Zero-Trust, versionado, auditoría, autenticación, riesgos de la auditoría, paneles por rol y reglas del sistema de diseño (sin estilos en línea, sin colores fuera de los tokens, sin textos menores de 12 px). Incluyen regresiones de recuperación de contraseña, permisos de descarga, reclasificación sensible, formularios con CSRF y reglas compartidas entre servicios y admin. Las 23 pruebas adversarias incluyen códigos de recuperación malformados y aislamiento entre programas. Ocho pruebas adicionales comprueban los listados HTMX, la navegación normal, los permisos, CSRF, la paginación y los errores de formulario. Otras 19 regresiones cubren el cambio inicial del superusuario, contraseñas con espacios, auditoría de denegaciones, solicitudes ocultas, filtros inválidos y consultas acotadas. GitHub Actions ejecuta la suite con PostgreSQL en cada push y pull request.
 
 </details>
 

@@ -4,6 +4,7 @@ Vistas del módulo de usuarios.
 Las vistas reciben la petición HTTP, validan formularios y delegan
 la lógica de negocio al servicio correspondiente.
 """
+from core.utils.helpers import render_listado
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -260,7 +261,7 @@ def gestion_usuarios_view(request):
         'coordinadores': UsuarioService.listar_usuarios(rol='COORDINADOR').count(),
         'pendientes_habilitacion': UsuarioService.listar_usuarios(rol='DOCENTE_PLANTA', habilitado=False).count(),
     }
-    return render(request, 'usuarios/gestion.html', context)
+    return render_listado(request, 'usuarios/gestion.html', context)
 
 
 @login_required

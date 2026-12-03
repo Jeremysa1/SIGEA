@@ -41,27 +41,33 @@
     </div>
   </header>
 
+  {% partialdef listado inline %}
+  <div id="sg-listado" class="sg-listado sg-pila" hx-target="this" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
   <nav class="sg-pestanas" aria-label="Filtrar por estado">
-    <a href="{% querystring habilitado=None page=None %}"{% if not request.GET.habilitado %} aria-current="page"{% endif %}>Todos</a>
-    <a href="{% querystring habilitado='0' page=None %}"{% if request.GET.habilitado == '0' %} aria-current="page"{% endif %}>Por habilitar <span class="sg-contador">{{ pendientes_habilitacion }}</span></a>
-    <a href="{% querystring habilitado='1' page=None %}"{% if request.GET.habilitado == '1' %} aria-current="page"{% endif %}>Habilitados</a>
+    <a href="{% querystring habilitado=None page=None %}" hx-get="{% querystring habilitado=None page=None %}"{% if not request.GET.habilitado %} aria-current="page"{% endif %}>Todos</a>
+    <a href="{% querystring habilitado='0' page=None %}" hx-get="{% querystring habilitado='0' page=None %}"{% if request.GET.habilitado == '0' %} aria-current="page"{% endif %}>Por habilitar <span class="sg-contador">{{ pendientes_habilitacion }}</span></a>
+    <a href="{% querystring habilitado='1' page=None %}" hx-get="{% querystring habilitado='1' page=None %}"{% if request.GET.habilitado == '1' %} aria-current="page"{% endif %}>Habilitados</a>
   </nav>
 
   <section class="sg-hoja">
-    <form method="get" class="sg-hoja__cuerpo sg-filtros">
+    <form method="get" class="sg-hoja__cuerpo sg-filtros" action="{% url 'usuarios:gestion_usuarios' %}" hx-get="{% url 'usuarios:gestion_usuarios' %}" aria-label="Filtros del listado">
       {% if request.GET.habilitado %}<input type="hidden" name="habilitado" value="{{ request.GET.habilitado }}">{% endif %}
       <div class="sg-campo"><label for="u-rol">Rol</label>
-        <select id="u-rol" name="rol" data-enviar-al-cambiar><option value="">Todos</option>
+        <select id="u-rol" name="rol"><option value="">Todos</option>
           <option value="DECANA"{% if request.GET.rol == 'DECANA' %} selected{% endif %}>Decana</option>
           <option value="COORDINADOR"{% if request.GET.rol == 'COORDINADOR' %} selected{% endif %}>Coordinadora</option>
           <option value="DOCENTE_PLANTA"{% if request.GET.rol == 'DOCENTE_PLANTA' %} selected{% endif %}>Docente de planta</option></select></div>
       <div class="sg-campo"><label for="u-programa">Programa</label>
-        <select id="u-programa" name="programa" data-enviar-al-cambiar><option value="">Todos</option>{% for p in programas %}<option value="{{ p.id }}"{% if request.GET.programa == p.id|stringformat:"s" %} selected{% endif %}>{{ p.nombre }}</option>{% endfor %}</select></div>
+        <select id="u-programa" name="programa"><option value="">Todos</option>{% for p in programas %}<option value="{{ p.id }}"{% if request.GET.programa == p.id|stringformat:"s" %} selected{% endif %}>{{ p.nombre }}</option>{% endfor %}</select></div>
+      <div class="sg-filtros__acciones"><button type="submit" class="sg-btn sg-btn--marca">Aplicar filtros</button><a class="sg-btn sg-btn--fantasma" href="{% url 'usuarios:gestion_usuarios' %}" hx-get="{% url 'usuarios:gestion_usuarios' %}">Limpiar</a></div>
     </form>
 
+<div class="sg-listado__estado"><p class="sg-listado__resumen" data-resumen-listado>{{ page_obj.paginator.count|plural:"persona encontrada,personas encontradas" }}</p><span class="sg-listado__carga" aria-hidden="true">Actualizando…</span></div>
+<p class="sg-listado__mensaje sg-oculto" data-estado-listado role="status" aria-atomic="true"></p>
     {% if page_obj %}
-    <div class="sg-tabla-marco">
+    <div class="sg-tabla-marco" tabindex="0" role="region" aria-label="Usuarios encontrados">
       <table class="sg-tabla">
+        <caption class="sg-oculto">Personas y sus permisos de acceso al sistema</caption>
         <thead><tr><th scope="col">Persona</th><th scope="col">Rol</th><th scope="col">Programa</th><th scope="col">Estado</th><th scope="col"><span class="sg-oculto">Acciones</span></th></tr></thead>
         <tbody>
         {% for u in page_obj %}
@@ -106,10 +112,12 @@
         </tbody>
       </table>
     </div>
-    {% include "partials/paginacion.html" %}
+    {% include "partials/paginacion.html" with dinamica=True %}
     {% else %}
       {% include "componentes/estado_vacio.html" with icono="users" titulo="No hay personas con esos filtros" %}
     {% endif %}
   </section>
+  </div>
+  {% endpartialdef %}
 </div>
 {% endblock %}

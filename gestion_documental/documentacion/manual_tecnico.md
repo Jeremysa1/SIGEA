@@ -9,7 +9,7 @@
 - **Framework Principal:** Django 6.1 (versiones fijadas en requirements.lock)
 - **Lenguaje:** Python 3.12
 - **Base de Datos:** PostgreSQL
-- **Frontend:** plantillas Django + sistema de diseño SIGEA (`static/css/sigea/`, CSS propio por capas) + iconos Lucide en sprite local + JavaScript sin framework (`static/js/sigea.js`)
+- **Frontend:** plantillas Django + sistema de diseño SIGEA (`static/css/sigea/`, CSS propio por capas) + iconos Lucide en sprite local + JavaScript propio (`static/js/sigea.js`) y HTMX 2.0.11 local
 - **Dependencias Clave:**
   - `psycopg2-binary`: Driver para PostgreSQL.
   - `python-dotenv`: Gestión de variables de entorno.
@@ -204,7 +204,7 @@ El archivo `datos_iniciales.json` incluye:
 
 ## 11. Revisión del 27 de noviembre de 2026
 
-La suite suma 198 pruebas. Documentos, versiones, solicitudes, votos y permisos son de consulta en el admin; las operaciones de negocio se realizan mediante servicios con validación de permisos. Las búsquedas comparten la selección de documentos visibles. Lectura y descarga se autorizan por separado.
+La suite suma 206 pruebas. Documentos, versiones, solicitudes, votos y permisos son de consulta en el admin; las operaciones de negocio se realizan mediante servicios con validación de permisos. Las búsquedas comparten la selección de documentos visibles. Lectura y descarga se autorizan por separado.
 
 La migración usuarios.0008_email_unico impide correos duplicados sin distinguir mayúsculas y exige resolver los duplicados existentes antes de aplicarla. Los resultados y límites de la revisión están en [el informe general](../informes/revision-vigente.md).
 
@@ -283,3 +283,14 @@ El superusuario activo puede completar su cambio inicial aunque no tenga habilit
 La lectura denegada se audita en el servicio antes del 404 del detalle, sin duplicar el evento de las evidencias descubribles. La creación de solicitudes comprueba la misma visibilidad que las búsquedas y no genera solicitudes ni avisos sobre documentos ocultos.
 
 parse_id_seguro valida identificadores ASCII en el rango de BigAutoField; los filtros de texto de auditoría siguen aceptando nombres, correos y títulos. La gestión de accesos precarga programas, votos y votantes para evitar consultas por cada fila, manteniendo los dos votos favorables y el rechazo inmediato del flujo sensible.
+
+
+### Listados con Django y HTMX
+
+Búsqueda de evidencias, gestión de usuarios y auditoría usan fragmentos nativos de Django (`partialdef listado inline`). `render_listado` devuelve el fragmento únicamente con HX-Request=true y HX-Target=sg-listado; una navegación normal o restauración del historial recibe la página completa. Vary distingue ambas respuestas. Las mismas vistas y servicios comprueban permisos y filtran datos.
+
+Los filtros se aplican mediante botones explícitos. La paginación conserva parámetros y URL; en auditoría también se actualizan los enlaces de exportación. Las acciones POST mantienen sus formularios tradicionales con CSRF y confirmaciones. La creación de usuarios queda fuera del fragmento para conservar su borrador al filtrar. Sin JavaScript, formularios y enlaces siguen navegando normalmente.
+
+HTMX se sirve desde static/vendor/htmx/htmx-2.0.11.min.js, con licencia local y SHA-384 contrastado con la distribución oficial. No requiere nuevos paquetes Python ni modificar la CSP. Se desactivan eval, scripts en respuestas, peticiones externas y almacenamiento de páginas en el historial local; los errores de red conservan los resultados previos y una sesión caducada conduce al login.
+
+Las ocho regresiones permanentes están en tests/test_listados_htmx.py. Ejecutar con `python manage.py test tests.test_listados_htmx --noinput`. La comprobación de navegador se realizó con Chrome, datos y archivos temporales y una base de pruebas: paginación parcial, historial, filtros, fallos de red, borradores, exportaciones, foco de errores, móvil y navegación sin JavaScript.

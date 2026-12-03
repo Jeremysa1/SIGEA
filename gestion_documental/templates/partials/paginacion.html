@@ -2,9 +2,9 @@
 <div class="sg-paginacion">
   <span>{{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ page_obj.paginator.count }}</span>
   <nav aria-label="Páginas">
-    {% if page_obj.has_previous %}<a href="{% querystring page=page_obj.previous_page_number %}" aria-label="Página anterior">{% icono "chevron-left" %}</a>{% endif %}
+    {% if page_obj.has_previous %}<a href="{% querystring page=page_obj.previous_page_number %}"{% if dinamica %} hx-get="{% querystring page=page_obj.previous_page_number %}"{% endif %} aria-label="Página anterior">{% icono "chevron-left" %}</a>{% endif %}
     <span aria-current="page">{{ page_obj.number }}</span>
-    {% if page_obj.has_next %}<a href="{% querystring page=page_obj.next_page_number %}" aria-label="Página siguiente">{% icono "chevron-right" %}</a>{% endif %}
+    {% if page_obj.has_next %}<a href="{% querystring page=page_obj.next_page_number %}"{% if dinamica %} hx-get="{% querystring page=page_obj.next_page_number %}"{% endif %} aria-label="Página siguiente">{% icono "chevron-right" %}</a>{% endif %}
   </nav>
   <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
 </div>

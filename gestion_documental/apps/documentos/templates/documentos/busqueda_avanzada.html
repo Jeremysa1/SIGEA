@@ -4,7 +4,8 @@
 {% block navbar_search %}{% endblock %}
 
 {% block content %}
-<div class="sg-pagina">
+{% partialdef listado inline %}
+<div id="sg-listado" class="sg-listado sg-pila" hx-target="this" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
   <header class="sg-cabecera">
     <div class="sg-cabecera__texto">
       <span class="sg-titulo-icono" aria-hidden="true">{% icono "search" %}</span>
@@ -13,7 +14,7 @@
     </div>
   </header>
 
-  <form id="searchForm" class="sg-hoja" method="get" action="{% url 'documentos:busqueda' %}" role="search">
+  <form id="searchForm" class="sg-hoja" method="get" role="search" action="{% url 'documentos:busqueda' %}" hx-get="{% url 'documentos:busqueda' %}" aria-label="Filtros del listado">
     <div class="sg-hoja__cuerpo sg-pila">
       <div class="sg-fila">
         <div class="sg-buscador">
@@ -82,7 +83,7 @@
           <label class="sg-check"><input type="checkbox" name="vigente" value="1"{% if request.GET.vigente == '1' %} checked{% endif %}><span>Solo vigentes</span></label>
           <div class="sg-filtros__acciones">
             <button type="submit" class="sg-btn sg-btn--marca">Aplicar filtros</button>
-            <a class="sg-btn sg-btn--fantasma" href="{% url 'documentos:busqueda' %}">Limpiar</a>
+            <a class="sg-btn sg-btn--fantasma" href="{% url 'documentos:busqueda' %}" hx-get="{% url 'documentos:busqueda' %}">Limpiar</a>
           </div>
         </div>
       </details>
@@ -90,25 +91,29 @@
     <input type="hidden" id="ordenInput" name="orden" value="{{ orden_actual }}">
   </form>
 
+<div class="sg-listado__estado"><p class="sg-listado__resumen" data-resumen-listado>{{ total_resultados|plural:"evidencia encontrada,evidencias encontradas" }}</p><span class="sg-listado__carga" aria-hidden="true">Actualizando…</span></div>
+<p class="sg-listado__mensaje sg-oculto" data-estado-listado role="status" aria-atomic="true"></p>
   {% if hay_busqueda %}
   <section class="sg-hoja" aria-labelledby="resultados-titulo">
     <header class="sg-hoja__cabeza">
-      <h2 id="resultados-titulo" aria-live="polite">{% icono "list" %}{{ total_resultados|plural:"resultado,resultados" }}{% if request.GET.q %} para «{{ request.GET.q }}»{% endif %}</h2>
-      <form method="get" class="sg-fila">
+      <h2 id="resultados-titulo">{% icono "list" %}{{ total_resultados|plural:"resultado,resultados" }}{% if request.GET.q %} para «{{ request.GET.q }}»{% endif %}</h2>
+      <form method="get" class="sg-fila" action="{% url 'documentos:busqueda' %}" hx-get="{% url 'documentos:busqueda' %}" aria-label="Orden de resultados">
         {% for clave, valor in request.GET.items %}{% if clave != 'orden' and clave != 'page' %}<input type="hidden" name="{{ clave }}" value="{{ valor }}">{% endif %}{% endfor %}
         <label for="orden" class="sg-oculto">Ordenar</label>
-        <select id="orden" name="orden" class="sg-input" data-enviar-al-cambiar>
+        <select id="orden" name="orden" class="sg-input">
           <option value="recientes"{% if orden_actual == 'recientes' %} selected{% endif %}>Más recientes</option>
           <option value="antiguos"{% if orden_actual == 'antiguos' %} selected{% endif %}>Más antiguas</option>
           <option value="az"{% if orden_actual == 'az' %} selected{% endif %}>Título A–Z</option>
           <option value="za"{% if orden_actual == 'za' %} selected{% endif %}>Título Z–A</option>
         </select>
+        <button type="submit" class="sg-btn">Ordenar</button>
       </form>
     </header>
 
     {% if page_obj %}
-    <div class="sg-tabla-marco">
+    <div class="sg-tabla-marco" tabindex="0" role="region" aria-label="Evidencias encontradas">
       <table class="sg-tabla">
+        <caption class="sg-oculto">Resultados de búsqueda de evidencias</caption>
         <thead><tr><th scope="col">Evidencia</th><th scope="col">Autor</th><th scope="col">Factor</th><th scope="col">Estado</th><th scope="col">Fecha</th><th scope="col"><span class="sg-oculto">Acciones</span></th></tr></thead>
         <tbody>
           {% for doc in page_obj %}
@@ -143,7 +148,7 @@
         </tbody>
       </table>
     </div>
-    {% include "partials/paginacion.html" %}
+    {% include "partials/paginacion.html" with dinamica=True %}
     {% else %}
       {% url 'documentos:busqueda' as url_limpia %}
       {% include "componentes/estado_vacio.html" with icono="file-search" titulo="No hay evidencias con esos filtros" texto="Prueba con menos filtros o con otras palabras del título." accion_url=url_limpia accion_texto="Limpiar la búsqueda" accion_clase="sg-btn--secundario" %}
@@ -155,4 +160,5 @@
   </section>
   {% endif %}
 </div>
+{% endpartialdef %}
 {% endblock %}
